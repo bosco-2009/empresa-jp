@@ -207,6 +207,13 @@
       }
     ],
 
+    // "Diagnóstico grátis" da home (melhoria 17): o pedido chega pelo chat ao vivo. ativo: false esconde a seção.
+    diagnostico: { // [PROVISÓRIO] confirmar a oferta e o texto
+      ativo: true,
+      texto: 'Mande o Instagram (ou o site atual) do seu negócio e o que você quer melhorar. A gente olha com calma e responde pelo chat com sugestões práticas para a sua presença online. Sem compromisso.',
+      objetivos: ['Receber mais pedidos pelo WhatsApp', 'Aparecer no Google', 'Passar mais confiança para o cliente', 'Mostrar cardápio ou catálogo', 'Outro']
+    },
+
     // Simulador "Qual plano é para mim?" da home. Usa os ids de config.planos.
     // A recomendação é o MAIOR plano (na ordem de config.planos) entre as regras que se aplicam.
     simulador: { // [PROVISÓRIO] confirmar as regras de recomendação

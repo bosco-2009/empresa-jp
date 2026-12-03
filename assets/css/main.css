@@ -817,6 +817,53 @@ a:hover { color: var(--cor-acao-hover); }
   .passo:not(:last-child)::after { transform-origin: left; }
 }
 
+/* ===================== Campos de formulário (home, planos, briefing) ===================== */
+.campos { display: grid; gap: var(--esp-4); }
+@media (min-width: 40rem) {
+  .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campos .campo:first-child { grid-column: 1 / -1; }
+}
+.campo { display: grid; gap: var(--esp-1); align-content: start; min-width: 0; }
+.campo__rotulo { font-weight: var(--peso-semi); font-size: var(--texto-sm); }
+.campo__entrada {
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-superficie);
+  font-size: var(--texto-base);
+}
+.campo__entrada[aria-invalid='true'] { border: 2px solid var(--cor-erro); }
+.campo__dica { color: var(--cor-texto-suave); font-size: var(--texto-xs); }
+.campo__erro { color: var(--cor-erro); font-size: var(--texto-xs); font-weight: var(--peso-semi); }
+.campo__erro[hidden] { display: none; }
+
+/* ===================== Diagnóstico grátis (melhoria 17) ===================== */
+.diagnostico { display: grid; gap: var(--esp-6); align-items: start; }
+/* Desktop: formulário à esquerda, porque o chat (que o envio abre) ocupa a direita da tela */
+@media (min-width: 64rem) {
+  .diagnostico { grid-template-columns: minmax(0, 28rem) minmax(0, 1fr); gap: var(--esp-8); }
+  .diagnostico__form { order: -1; }
+}
+.diagnostico__texto { margin-bottom: 0; }
+.diagnostico__form {
+  display: grid;
+  gap: var(--esp-4);
+  padding: var(--esp-5);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-lg);
+  background: var(--cor-superficie);
+  box-shadow: var(--sombra-md);
+}
+.campo__opcional { color: var(--cor-texto-suave); font-weight: var(--peso-normal); }
+.diagnostico__enviar { width: 100%; }
+.diagnostico__nota { color: var(--cor-texto-suave); font-size: var(--texto-xs); }
+.diagnostico__status:empty { display: none; }
+.diagnostico__status { padding: var(--esp-3) var(--esp-4); border-radius: var(--raio-md); background: var(--cor-acao-fundo-suave); color: var(--cor-acao-texto-suave); font-weight: var(--peso-semi); }
+.diagnostico__status[data-tipo='erro'] { background: var(--cor-erro-suave); color: var(--cor-erro); }
+select.campo__entrada { appearance: auto; color: var(--cor-texto); }
+
 /* ===================== Simulador "Qual plano é para mim?" ===================== */
 .sim { display: grid; gap: var(--esp-6); align-items: start; }
 @media (min-width: 64rem) {
@@ -1182,6 +1229,7 @@ a:hover { color: var(--cor-acao-hover); }
 /* Campos: foco suave e um "tremor" curto quando o envio encontra erro */
 .campo__entrada, .faq-busca__campo input { transition: border-color var(--duracao-rapida) var(--curva-padrao), box-shadow var(--duracao-rapida) var(--curva-padrao); }
 .campo__entrada:focus-visible, .faq-busca__campo input:focus-visible { border-color: var(--cor-acao); box-shadow: 0 0 0 3px var(--cor-acao-fundo-suave); }
+.campo__entrada[aria-invalid='true']:focus-visible { border-color: var(--cor-erro); box-shadow: 0 0 0 3px var(--cor-erro-suave); }
 .campo__entrada[aria-invalid='true'] { animation: tremer 0.32s var(--curva-padrao) 1; }
 @keyframes tremer { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 

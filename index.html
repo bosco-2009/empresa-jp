@@ -46,6 +46,7 @@
   <script src="assets/js/revelar.js" defer></script>
   <script src="assets/js/mockup.js" defer></script>
   <script src="assets/js/simulador.js" defer></script>
+  <script src="assets/js/diagnostico.js" defer></script>
   <script src="assets/js/supabase-client.js" defer></script>
   <script src="assets/js/tema.js" defer></script>
   <script src="assets/js/origem.js" defer></script>
@@ -564,6 +565,47 @@
     </section>
 
     <!-- ===================== CTA FINAL ===================== -->
+    <!-- ===================== DIAGNÓSTICO GRÁTIS (texto em config.js → diagnostico; o pedido chega pelo chat) ===================== -->
+    <section class="secao secao--suave" id="diagnostico" aria-labelledby="diagnostico-titulo" hidden data-diagnostico>
+      <div class="container diagnostico">
+        <header class="secao__cabecalho diagnostico__texto">
+          <p class="secao__sobretitulo">Diagnóstico grátis</p>
+          <h2 id="diagnostico-titulo" class="secao__titulo">Quer uma opinião sobre a sua presença online?</h2>
+          <p class="secao__descricao" data-diagnostico-texto></p>
+        </header>
+        <form class="diagnostico__form" novalidate data-diagnostico-form>
+          <div class="campo">
+            <label class="campo__rotulo" for="diag-instagram">Instagram ou site do negócio</label>
+            <input class="campo__entrada" id="diag-instagram" name="instagram" type="text" autocomplete="url" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="@seunegocio" aria-describedby="diag-instagram-erro">
+            <p class="campo__erro" id="diag-instagram-erro" hidden></p>
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="diag-objetivo">O que você quer melhorar?</label>
+            <select class="campo__entrada" id="diag-objetivo" name="objetivo" required aria-describedby="diag-objetivo-erro" data-diagnostico-objetivos>
+              <option value="">Escolha uma opção</option>
+            </select>
+            <p class="campo__erro" id="diag-objetivo-erro" hidden></p>
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="diag-nome">Seu nome <span class="campo__opcional">(opcional)</span></label>
+            <input class="campo__entrada" id="diag-nome" name="nome" type="text" autocomplete="name" maxlength="80">
+          </div>
+          <div class="campo">
+            <label class="campo__rotulo" for="diag-whatsapp">Seu WhatsApp <span class="campo__opcional">(opcional)</span></label>
+            <input class="campo__entrada" id="diag-whatsapp" name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(11) 91234-5678" aria-describedby="diag-whatsapp-dica diag-whatsapp-erro">
+            <p class="campo__dica" id="diag-whatsapp-dica">Para avisarmos quando a resposta estiver pronta.</p>
+            <p class="campo__erro" id="diag-whatsapp-erro" hidden></p>
+          </div>
+          <button class="botao botao--primario diagnostico__enviar" type="submit" data-diagnostico-enviar>
+            <svg class="icone" aria-hidden="true"><use href="#i-conversa"/></svg>
+            <span data-diagnostico-rotulo>Pedir diagnóstico grátis</span>
+          </button>
+          <p class="diagnostico__nota">O pedido vai pelo chat do site. Usamos seus dados só para responder (veja a <a href="privacidade.html">política de privacidade</a>).</p>
+          <p class="diagnostico__status" role="status" data-diagnostico-status></p>
+        </form>
+      </div>
+    </section>
+
     <section class="secao cta-final" id="contato" aria-labelledby="cta-titulo">
       <div class="container">
         <div class="cta-final__caixa">

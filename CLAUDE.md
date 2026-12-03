@@ -85,6 +85,7 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
 │   │   ├── abertura.js        # Pular/encerrar a abertura de marca (a animação é CSS)
 │   │   ├── revelar.js         # Rolagem: seções/cards revelados, sublinhado dos títulos, celular 3D, linha do tempo
 │   │   ├── mockup.js          # Celular do hero alterna 3 sites de EXEMPLO (com botão de pausa)
+│   │   ├── diagnostico.js     # Home: "Diagnóstico grátis" → abre o chat com o pedido (PBRChat.abrirComMensagem)
 │   │   ├── simulador.js       # Home: "Qual plano é para mim?" (regras em config.simulador)
 │   │   ├── comparativo.js     # planos.html#comparativo: tabela (≥48rem) e abas no celular (config.comparativo)
 │   │   ├── tema.js            # Botão do modo escuro (a escolha é aplicada antes da pintura pelo inicio.js)

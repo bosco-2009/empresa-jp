@@ -466,11 +466,12 @@
     function pararReserva() { clearInterval(timerReserva); timerReserva = null; }
 
     // ------------------------------------------------------------- envio
+    // Devolve Promise<boolean>: true quando a mensagem foi gravada.
     function enviar(texto) {
-      if (enviando) return;
+      if (enviando) return Promise.resolve(false);
       texto = texto.trim();
-      if (!texto) { mostrarErro('Escreva sua mensagem.'); areaTexto.focus(); return; }
-      if (texto.length > LIMITE_TEXTO) { mostrarErro(mensagemDeErro({ message: 'texto_invalido' })); return; }
+      if (!texto) { mostrarErro('Escreva sua mensagem.'); areaTexto.focus(); return Promise.resolve(false); }
+      if (texto.length > LIMITE_TEXTO) { mostrarErro(mensagemDeErro({ message: 'texto_invalido' })); return Promise.resolve(false); }
 
       var passoInicial = Promise.resolve();
       if (!estado.iniciada) {
@@ -479,7 +480,7 @@
           mostrarErro(mensagemDeErro({ message: 'whatsapp_invalido' }));
           campoZap.entrada.setAttribute('aria-invalid', 'true');
           campoZap.entrada.focus();
-          return;
+          return Promise.resolve(false);
         }
         campoZap.entrada.removeAttribute('aria-invalid');
         passoInicial = rpc('chat_iniciar', credenciais({
@@ -504,13 +505,14 @@
       raiz.setAttribute('aria-busy', 'true');
       mostrarErro('');
 
-      passoInicial
+      return passoInicial
         .then(function () { return rpc('chat_enviar', credenciais({ p_texto: texto })); })
         .then(function (linhas) {
           areaTexto.value = '';
           ajustarAltura();
           if (conversa) { conversa.status = 'aberta'; atualizarModo(); }
           adicionarMensagens(linhas || []);
+          return true;
         })
         .catch(function (e) {
           if (e && e.message && e.message.indexOf('conversa_inexistente') !== -1) {
@@ -521,11 +523,13 @@
           } else {
             mostrarErro(mensagemDeErro(e));
           }
+          return false;
         })
-        .then(function () {
+        .then(function (ok) {
           enviando = false;
           botaoEnviar.disabled = false;
           raiz.removeAttribute('aria-busy');
+          return ok;
         });
     }
 
@@ -561,6 +565,22 @@
     }
 
     botao.addEventListener('click', function () { definirAberto(!aberto, false); });
+
+    // API para outras partes da página (ex.: "Diagnóstico grátis", melhoria 17): abre o chat e envia uma mensagem
+    // já escrita. Nome e WhatsApp vão para a conversa nova; numa conversa já iniciada, entram no próprio texto.
+    window.PBRChat.abrirComMensagem = function (dados) {
+      var texto = String(dados.texto || '');
+      if (estado.iniciada) {
+        texto += [dados.nome ? '\nNome: ' + dados.nome : '', dados.whatsapp ? '\nWhatsApp: ' + dados.whatsapp : ''].join('');
+      } else {
+        campoNome.entrada.value = dados.nome || campoNome.entrada.value;
+        campoZap.entrada.value = dados.whatsapp || campoZap.entrada.value;
+      }
+      if (!aberto) definirAberto(true, false);
+      areaTexto.value = texto;
+      ajustarAltura();
+      return enviar(texto).then(function (ok) { if (ok) areaTexto.focus(); return ok; });
+    };
     fechar.addEventListener('click', function () { definirAberto(false, true); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && aberto) { definirAberto(false, true); }

@@ -92,27 +92,7 @@
 .opcao-plano__preco { font-size: var(--texto-lg); font-weight: var(--peso-extra); letter-spacing: -0.02em; }
 .opcao-plano__resumo { color: var(--cor-texto-suave); font-size: var(--texto-sm); }
 
-/* ---------------- Campos ---------------- */
-.campos { display: grid; gap: var(--esp-4); }
-@media (min-width: 40rem) {
-  .campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .campos .campo:first-child { grid-column: 1 / -1; }
-}
-.campo { display: grid; gap: var(--esp-1); align-content: start; min-width: 0; }
-.campo__rotulo { font-weight: var(--peso-semi); font-size: var(--texto-sm); }
-.campo__entrada {
-  width: 100%;
-  min-height: 3rem;
-  padding: var(--esp-2) var(--esp-3);
-  border: 1px solid var(--cor-borda-campo);
-  border-radius: var(--raio-sm);
-  background: var(--cor-superficie);
-  font-size: var(--texto-base);
-}
-.campo__entrada[aria-invalid='true'] { border: 2px solid var(--cor-erro); }
-.campo__dica { color: var(--cor-texto-suave); font-size: var(--texto-xs); }
-.campo__erro { color: var(--cor-erro); font-size: var(--texto-xs); font-weight: var(--peso-semi); }
-.campo__erro[hidden] { display: none; }
+/* Campos (.campo, .campo__entrada...): em main.css, compartilhados com a home (diagnóstico grátis) */
 
 .checkout__aceite {
   display: grid;
