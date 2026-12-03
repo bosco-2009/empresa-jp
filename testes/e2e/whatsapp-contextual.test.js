@@ -13,13 +13,13 @@ const RAIZ = require('path').resolve(__dirname, '../..');
 const SAIDA = __dirname + '/saida';
 fs.mkdirSync(SAIDA, { recursive: true });
 
-const NUMERO = '5511999999999'; // só no teste: o config.js real continua vazio
+const NUMERO = '5511999999999'; // só no teste (o config.js real tem o número da Portfólio BR)
 const original = fs.readFileSync(RAIZ + '/config.js', 'utf8');
 const comSupabase = (cfg) => cfg
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`);
-const configSem = comSupabase(original);
-const configCom = configSem.replace("whatsapp: '', // [PROVISÓRIO]", `whatsapp: '${NUMERO}', //`);
+const configSem = comSupabase(original).replace(/whatsapp: '\d*', \/\/[^\n]*/, "whatsapp: '', //"); // "sem número": campo vazio, como no rascunho
+const configCom = configSem.replace("whatsapp: '', //", `whatsapp: '${NUMERO}', //`);
 if (configCom === configSem) throw new Error('substituição do WhatsApp no config falhou');
 
 let falhas = 0;
@@ -62,7 +62,7 @@ async function axe(p, seletor) {
   console.log('\n[1] Sem número (config real, [PROVISÓRIO]): nada aparece');
   for (const caminho of ['index.html', 'planos.html', 'blog/site-ou-instagram.html']) {
     const p = await abrir(browser, caminho, configSem);
-    const n = await p.locator('a[href^="https://wa.me/"]:visible, .link-whats').count();
+    const n = await p.locator('a[href^="https://wa.me/"]:visible, .link-whats:visible').count();
     ok(n === 0, `${caminho}: nenhum link de WhatsApp (${n})`);
     ok(await p.locator('a[data-whats]').isHidden().catch(() => true), `${caminho}: botão estático continua oculto`);
     ok(p.erros.length === 0, `${caminho}: console limpo` + (p.erros.length ? ': ' + p.erros.join(' | ') : ''));

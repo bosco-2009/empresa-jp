@@ -8,6 +8,7 @@
 // Não precisa de Postgres: as RPCs do briefing são respondidas pelo Playwright.
 // Uso: sirva a raiz (python3 -m http.server 8080) e rode  node testes/e2e/resumo-erros.test.js
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 const fs = require('fs');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
@@ -23,6 +24,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function novaPagina(browser, largura, opcoes) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: largura, height: 800 } }, opcoes || {}));
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   await ctx.addInitScript(() => { try { sessionStorage.setItem('pbr_abertura_vista', '1'); } catch (e) { /* */ } });
   const p = await ctx.newPage();
   p.erros = [];

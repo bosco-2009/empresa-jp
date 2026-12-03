@@ -127,11 +127,88 @@
     $$('[data-acoes-sessao]').forEach(function (a) { a.hidden = nome !== 'painel'; });
   }
 
+  // ------------------------------------------------------------------ aplicativo (tela inicial)
+  // No Android, o Chrome avisa (beforeinstallprompt) que o painel pode virar aplicativo: o botão "Instalar aplicativo"
+  // abre a instalação dele. No iPhone o Safari não deixa o site instalar sozinho: o cartão mostra os passos.
+  // Dentro do app instalado (tela cheia) o cartão não aparece; "Agora não" esconde por 30 dias.
+  var CHAVE_INSTALAR = 'pbr-painel-instalar-adiado';
+  var ADIAR_INSTALAR_MS = 30 * 24 * 60 * 60 * 1000;
+  var conviteInstalar = null;
+  var instalado = false;
+
+  function noAplicativo() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+  function ehIphone() {
+    var ua = window.navigator.userAgent || '';
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && window.navigator.maxTouchPoints > 1);
+  }
+  function instalarAdiado() {
+    var t = Number(ler(CHAVE_INSTALAR));
+    return t > 0 && Date.now() - t < ADIAR_INSTALAR_MS;
+  }
+  function atualizarInstalar() {
+    var caixa = $('[data-instalar]');
+    if (!caixa) return;
+    if (instalado) { caixa.hidden = false; return; }
+    var iphone = !conviteInstalar && ehIphone();
+    caixa.hidden = noAplicativo() || instalarAdiado() || !(conviteInstalar || iphone);
+    $('[data-instalar-botao]', caixa).hidden = !conviteInstalar;
+    $('[data-instalar-iphone]', caixa).hidden = !iphone;
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    conviteInstalar = e;
+    atualizarInstalar();
+  });
+  window.addEventListener('appinstalled', function () {
+    conviteInstalar = null;
+    instalado = true;
+    var caixa = $('[data-instalar]');
+    if (!caixa) return;
+    $('[data-instalar-texto]', caixa).textContent = 'Pronto! O ícone “Meu site” já está na tela inicial do celular.';
+    $('[data-instalar-botao]', caixa).hidden = true;
+    $('[data-instalar-iphone]', caixa).hidden = true;
+    $('[data-instalar-fechar]', caixa).textContent = 'Fechar';
+    atualizarInstalar();
+  });
+  function ligarInstalar() {
+    var caixa = $('[data-instalar]');
+    if (!caixa) return;
+    $('[data-instalar-botao]', caixa).addEventListener('click', function () {
+      var convite = conviteInstalar;
+      if (!convite) return;
+      conviteInstalar = null; // o mesmo convite só abre uma vez; se a pessoa desistir, o Chrome manda outro depois
+      convite.prompt();
+      atualizarInstalar();
+    });
+    $('[data-instalar-fechar]', caixa).addEventListener('click', function () {
+      if (!instalado) gravar(CHAVE_INSTALAR, String(Date.now()));
+      instalado = false;
+      caixa.hidden = true;
+    });
+    atualizarInstalar();
+  }
+
   // ------------------------------------------------------------------ início e login
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
   else iniciar();
 
+  // "Não consegue entrar?": WhatsApp da Portfólio BR com a mensagem do modelo `painel` (só com número válido).
+  function ligarAjuda() {
+    var cfg = window.PBR_CONFIG || {};
+    var contato = cfg.contato || {};
+    var numero = String(contato.whatsapp || '');
+    if (!/^[0-9]{12,13}$/.test(numero)) return;
+    var texto = (contato.whatsappModelos && contato.whatsappModelos.painel) || contato.whatsappMensagem || '';
+    var href = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(texto);
+    document.querySelectorAll('[data-ajuda-whats-link]').forEach(function (a) { a.href = href; });
+    document.querySelectorAll('[data-ajuda-whats]').forEach(function (p) { p.hidden = false; });
+  }
+
   function iniciar() {
+    ligarAjuda();
+    ligarInstalar();
     if (!window.PBRSupabase || !window.PBRSupabase.configurado()) { mostrarTela('sem-config'); return; }
     ligarControles();
 

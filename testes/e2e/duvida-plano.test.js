@@ -17,12 +17,13 @@ const RAIZ = require('path').resolve(__dirname, '../..');
 const SAIDA = __dirname + '/saida';
 fs.mkdirSync(SAIDA, { recursive: true });
 
-const NUMERO = '5511999999999'; // só no teste: o config.js real continua vazio
+const NUMERO = '5511999999999'; // só no teste (o config.js real tem o número da Portfólio BR)
 const original = fs.readFileSync(RAIZ + '/config.js', 'utf8');
 const configSem = original
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
-  .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`);
-const configCom = configSem.replace("whatsapp: '', // [PROVISÓRIO]", `whatsapp: '${NUMERO}', //`);
+  .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`)
+  .replace(/whatsapp: '\d*', \/\/[^\n]*/, "whatsapp: '', //"); // "sem número": campo vazio, como no rascunho
+const configCom = configSem.replace("whatsapp: '', //", `whatsapp: '${NUMERO}', //`);
 if (configCom === configSem) throw new Error('substituição do WhatsApp no config falhou');
 
 const NO_HORARIO = new Date('2026-11-24T17:00:00Z'); // terça, 14:00 em São Paulo

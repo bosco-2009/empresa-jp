@@ -1,9 +1,13 @@
 # Checklist de publicação — Portfólio BR
 
-Hoje o site está em **rascunho**:
+O site está **publicado** desde 03/12/2026 (`rascunho: false`, sem `noindex` nas páginas públicas e contratação pelo
+WhatsApp, com `pagamento.online: false`). Ainda faltam os passos 2 a 5 (preços, textos legais, Mercado Pago e portfólio).
+
+Em **rascunho** o site fica assim:
 - `config.js` com `rascunho: true`;
 - faixa amarela no topo das páginas;
-- `<meta name="robots" content="noindex, nofollow">` nas páginas públicas.
+- `<meta name="robots" content="noindex, nofollow">` nas páginas públicas, logo abaixo do comentário
+  `<!-- Página pública (entra no sitemap). ... -->`.
 
 Siga os passos **na ordem**. Cada passo diz o arquivo e o que mudar.
 
@@ -16,9 +20,9 @@ o comentário `// [PROVISÓRIO]` de cada linha revisada.
 
 | Campo | Onde aparece | Exemplo |
 |---|---|---|
-| `empresa.razaoSocial` | rodapé, termos, privacidade, dados estruturados | `'Fulano de Tal ME'` |
-| `empresa.cnpj` | rodapé, termos, privacidade | `'00.000.000/0001-00'` |
-| `empresa.cidade` | rodapé, termos, privacidade | `'São Paulo/SP'` |
+| `empresa.razaoSocial` | rodapé, termos, privacidade, dados estruturados | `'Fulano de Tal ME'` (hoje: o nome do responsável, pessoa física) |
+| `empresa.cnpj` | rodapé (nos termos e na privacidade, só voltando o trecho "inscrita no CNPJ") | `'00.000.000/0001-00'` |
+| `empresa.cidade` | rodapé (nos termos e na privacidade, só voltando o trecho "com sede em") | `'São Paulo/SP'` |
 | `contato.whatsapp` | botões, chat fora do horário, rodapé, termos, privacidade | `'5511999999999'` (só dígitos, com 55 e DDD) |
 | `contato.whatsappMensagem` | mensagem pronta do WhatsApp | texto livre |
 | `contato.email` | rodapé, termos, privacidade (contato do controlador LGPD) | `'contato@seudominio.com.br'` |
@@ -64,6 +68,10 @@ de produção foi alterado só pelo SQL Editor, confira à mão: `select id, nom
    - o status em `obrigado.html`;
    - o pedido na aba Pedidos do painel;
    - o reembolso pelo painel do MP, que deve mudar o pedido para "reembolsado".
+5. Ligue a contratação pelo site no `config.js` (até aqui, os botões dos planos levam ao WhatsApp):
+   - `pagamento.online: true`;
+   - `comoFunciona.prazos.pagamento: 'Contratação na hora, pelo site'`;
+   - rode `node testes/cache/versionar.mjs`.
 
 **Origem dos clientes (melhoria 10):** confira se a migration `20261121120000_origem_visitante.sql` foi aplicada
 (SQL Editor: `select origem from public.pedidos limit 1;` não pode dar erro) e publique de novo a `criar-pagamento`
@@ -92,16 +100,18 @@ O link "Portfólio" aparece sozinho no menu e no rodapé quando a lista deixa de
 ## 6. Tirar o rascunho
 
 1. `config.js` → `rascunho: false`.
-2. Remover estas duas linhas de **todas as páginas públicas**: `index.html`, `planos.html`, `exemplos.html`, `termos.html`,
-   `privacidade.html`, `portfolio.html`, as 5 páginas de `blog/` e as 6 de `segmentos/`. Para listar exatamente quais têm a linha:
-   `grep -l "Rascunho: remover esta linha" -r --include=*.html .`
+2. Remover a linha `<meta name="robots" content="noindex, nofollow">` que fica logo abaixo do comentário de página pública,
+   em **todas as páginas públicas**: `index.html`, `planos.html`, `exemplos.html`, `termos.html`, `privacidade.html`,
+   `portfolio.html`, as 5 páginas de `blog/` e as 6 de `segmentos/`. **O comentário fica** (o sitemap usa ele para achar as
+   páginas públicas). Para listar exatamente quais têm o comentário:
+   `grep -l "Página pública (entra no sitemap)" -r --include=*.html .`
    ```html
-   <!-- Rascunho: remover esta linha ao publicar, junto com rascunho: false no config.js (ver PUBLICAR.md) -->
-   <meta name="robots" content="noindex, nofollow">
+   <!-- Página pública (entra no sitemap). No rascunho, ganha logo abaixo a meta tag robots com noindex, nofollow (ver PUBLICAR.md) -->
    ```
-   **Não** remova o `noindex` de `obrigado.html`, `briefing.html`, `pedido.html`, `404.html`, `admin/index.html` e dos sites de
-   exemplo `exemplos/*.html` (negócios fictícios): elas nunca
-   devem ser indexadas (o comentário delas é diferente).
+   Para voltar ao rascunho, faça o contrário: `rascunho: true` e a linha do `noindex` de volta logo abaixo do comentário.
+   **Não** remova o `noindex` de `obrigado.html`, `briefing.html`, `pedido.html`, `404.html`, `admin/index.html`,
+   `painel/index.html` e dos sites de exemplo `exemplos/*.html` (negócios fictícios): elas nunca devem ser indexadas
+   (não têm o comentário de página pública).
 3. Rode `node --test testes/funcoes/*.test.mjs`. O teste "noindex" confere se as páginas certas ficaram com ou sem `noindex`.
 4. Rode `node testes/cache/versionar.mjs` (o `config.js` mudou: o sufixo `?v=` das páginas precisa acompanhar, senão
    quem já visitou o site pode continuar vendo o `config.js` antigo).

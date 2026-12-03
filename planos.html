@@ -8,8 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'inline-speculation-rules' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://mqjpccrxsyajcgbdifld.supabase.co wss://mqjpccrxsyajcgbdifld.supabase.co http://localhost:54321 ws://localhost:54321; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Planos e contratação — Portfólio BR</title>
   <meta name="description" content="Escolha o plano do seu site profissional e pague com segurança pelo Mercado Pago: Pix, boleto ou cartão.">
-  <!-- Rascunho: remover esta linha ao publicar, junto com rascunho: false no config.js (ver PUBLICAR.md) -->
-  <meta name="robots" content="noindex, nofollow">
+  <!-- Página pública (entra no sitemap). No rascunho, ganha logo abaixo a meta tag robots com noindex, nofollow (ver PUBLICAR.md) -->
   <link rel="canonical" href="https://bosco-2009.github.io/empresa-jp/planos.html">
   <link rel="alternate" hreflang="pt-BR" href="https://bosco-2009.github.io/empresa-jp/planos.html">
   <link rel="alternate" hreflang="x-default" href="https://bosco-2009.github.io/empresa-jp/planos.html">
@@ -40,11 +39,11 @@
   <link rel="stylesheet" href="assets/css/tokens.css?v=7ed647ad">
   <link rel="stylesheet" href="assets/css/main.css?v=3ef7bd44">
   <link rel="stylesheet" href="assets/css/chat.css?v=b49e6330" media="not all" data-chat-css>
-  <link rel="stylesheet" href="assets/css/checkout.css?v=c419189a">
+  <link rel="stylesheet" href="assets/css/checkout.css?v=c9e6ee9f">
   <link rel="stylesheet" href="assets/css/movimento.css?v=2fbd47c0">
 
   <!-- Síncronos e pequenos: marcam o <html> antes da primeira pintura (ver inicio.js) -->
-  <script src="config.js?v=0c1b57bf"></script>
+  <script src="config.js?v=ea3d212e"></script>
   <script src="assets/js/inicio.js?v=43d42fdb"></script>
   <script src="assets/js/main.js?v=d3aa37a3" defer></script>
   <script src="assets/js/abertura.js?v=57c49d7f" defer></script>
@@ -56,7 +55,7 @@
   <script src="assets/js/origem.js?v=f7a26e3b" defer></script>
   <script src="assets/js/chat.js?v=ea8907da" defer></script>
   <script src="assets/js/resumo-erros.js?v=eed0f8a7" defer></script>
-  <script src="assets/js/planos.js?v=716036ab" defer></script>
+  <script src="assets/js/planos.js?v=8fa1dcdd" defer></script>
   <script src="assets/js/comparativo.js?v=6d9d9fee" defer></script>
   <!-- Trilha (melhoria 22): BreadcrumbList igual à <nav aria-label="Trilha"> visível -->
   <script type="application/ld+json">
@@ -208,7 +207,18 @@
             </noscript>
           </fieldset>
 
-          <fieldset class="checkout__grupo">
+          <!-- Contratação pelo WhatsApp (config.pagamento.online: false): fica no lugar dos dados e do pagamento
+               (os elementos com data-so-online somem). Sem JS ou sem número de WhatsApp, fica oculta. -->
+          <div class="checkout__grupo contratar-zap" data-contratar-zap hidden>
+            <p class="checkout__legenda"><span class="checkout__passo" aria-hidden="true">2</span> Contrate pelo WhatsApp</p>
+            <p class="contratar-zap__texto">Você fala direto com a gente: tiramos suas dúvidas, combinamos os detalhes e o pagamento e começamos o seu site.</p>
+            <a class="botao botao--primario botao--grande contratar-zap__botao" href="#" target="_blank" rel="noopener" data-contratar-zap-link>
+              <svg class="icone" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+              <span data-contratar-zap-texto>Contratar pelo WhatsApp</span><span class="visualmente-oculto"> (abre o WhatsApp em nova aba)</span>
+            </a>
+          </div>
+
+          <fieldset class="checkout__grupo" data-so-online>
             <legend class="checkout__legenda"><span class="checkout__passo" aria-hidden="true">2</span> Seus dados</legend>
             <div class="dados-salvos" data-dados-salvos hidden>
               <svg class="icone dados-salvos__icone" aria-hidden="true"><use href="#i-check"/></svg>
@@ -237,7 +247,7 @@
             </div>
           </fieldset>
 
-          <div class="checkout__aceite">
+          <div class="checkout__aceite" data-so-online>
             <input class="checkout__checkbox" id="checkout-aceite" name="aceite" type="checkbox" required aria-describedby="checkout-aceite-erro">
             <label for="checkout-aceite">Li e aceito os <a href="termos.html" target="_blank" rel="noopener">termos de uso<span class="visualmente-oculto"> (abre em nova aba)</span></a>
               e a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade<span class="visualmente-oculto"> (abre em nova aba)</span></a>.</label>
@@ -247,14 +257,14 @@
           <p class="checkout__erro" role="alert" data-erro-checkout hidden></p>
           <button class="botao botao--contorno checkout__tentar" type="button" data-tentar-checkout hidden>Tentar de novo</button>
 
-          <button class="botao botao--primario botao--grande checkout__botao" type="submit" data-botao-pagar>
+          <button class="botao botao--primario botao--grande checkout__botao" type="submit" data-botao-pagar data-so-online>
             <svg class="icone" aria-hidden="true"><use href="#i-cadeado"/></svg>
             <span data-botao-pagar-texto>Ir para o pagamento seguro</span>
           </button>
-          <p class="checkout__seguro">Você será levado ao site do Mercado Pago para pagar com Pix, boleto ou cartão. Não recebemos nem guardamos os dados do seu cartão.</p>
+          <p class="checkout__seguro" data-so-online>Você será levado ao site do Mercado Pago para pagar com Pix, boleto ou cartão. Não recebemos nem guardamos os dados do seu cartão.</p>
 
           <!-- Etapas de pedido.html, com textos de config.js → depoisDoPagamento (melhoria 35). Sem JS fica oculto. -->
-          <section class="depois-pagar" aria-labelledby="depois-pagar-titulo" hidden data-depois-pagar>
+          <section class="depois-pagar" aria-labelledby="depois-pagar-titulo" hidden data-depois-pagar data-so-online>
             <h2 class="depois-pagar__titulo" id="depois-pagar-titulo" data-depois-titulo>O que acontece depois de pagar</h2>
             <ol class="depois-pagar__lista" data-depois-lista></ol>
             <p class="depois-pagar__nota" data-depois-acompanhar hidden></p>

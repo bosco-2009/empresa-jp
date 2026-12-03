@@ -104,14 +104,32 @@ test('dimensões reais: ícones, manifest e imagens Open Graph', () => {
     if (rel.startsWith('assets/img/og/')) esperado[rel] = [1200, 630];
     if (esperado[rel]) assert.deepEqual([d.largura, d.altura], esperado[rel], `${rel}: dimensões`);
   }
-  const manifest = JSON.parse(ler('manifest.webmanifest'));
-  for (const i of manifest.icons) {
-    const rel = i.src;
-    assert.ok(existsSync(join(RAIZ, rel)), `manifest: ${rel} não existe`);
-    if (i.sizes === 'any') continue;
-    const d = dimensoes(ler(rel), extname(rel));
-    assert.equal(`${d.largura}x${d.altura}`, i.sizes, `manifest: ${rel} declara ${i.sizes}`);
+  // o do site e o do painel (aplicativo "Meu site"); o src de cada ícone é relativo ao próprio manifest
+  for (const arq of ['manifest.webmanifest', 'painel/manifest.webmanifest']) {
+    const manifest = JSON.parse(ler(arq));
+    for (const i of manifest.icons) {
+      const rel = relative(RAIZ, resolve(RAIZ, dirname(arq), i.src));
+      assert.ok(!rel.startsWith('..') && existsSync(join(RAIZ, rel)), `${arq}: ${i.src} não existe`);
+      if (i.sizes === 'any') continue;
+      const d = dimensoes(ler(rel), extname(rel));
+      assert.equal(`${d.largura}x${d.altura}`, i.sizes, `${arq}: ${i.src} declara ${i.sizes}`);
+    }
   }
+});
+
+test('painel instalável: manifest com nome, ícones 192 e 512, tela cheia e escopo só do painel', () => {
+  const m = JSON.parse(ler('painel/manifest.webmanifest'));
+  assert.ok(m.name && m.short_name && m.short_name.length <= 12, 'name e short_name curto (cabe embaixo do ícone)');
+  assert.equal(m.start_url, './');
+  assert.equal(m.scope, './');
+  assert.equal(m.display, 'standalone');
+  const tamanhos = m.icons.filter((i) => i.type === 'image/png' && i.purpose !== 'maskable').map((i) => i.sizes);
+  assert.ok(tamanhos.includes('192x192') && tamanhos.includes('512x512'), 'ícones PNG de 192 e 512');
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'), 'ícone maskable (Android recorta em círculo)');
+  const html = ler('painel/index.html').toString('utf8');
+  assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\.\.\/assets\/img\/apple-touch-icon\.png">/);
+  assert.match(html, /manifest-src 'self'/, 'a CSP do painel libera o manifest');
 });
 
 test('toda <img> do HTML tem width, height e alt, na proporção real do arquivo', () => {

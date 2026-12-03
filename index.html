@@ -8,8 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'inline-speculation-rules' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://mqjpccrxsyajcgbdifld.supabase.co wss://mqjpccrxsyajcgbdifld.supabase.co http://localhost:54321 ws://localhost:54321; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Portfólio BR — Sites profissionais para pequenos negócios</title>
   <meta name="description" content="Sites profissionais, rápidos e feitos para o celular, para pequenos negócios de todo o Brasil. Escolha o plano, pague com segurança e receba seu site pronto.">
-  <!-- Rascunho: remover esta linha ao publicar, junto com rascunho: false no config.js (ver PUBLICAR.md) -->
-  <meta name="robots" content="noindex, nofollow">
+  <!-- Página pública (entra no sitemap). No rascunho, ganha logo abaixo a meta tag robots com noindex, nofollow (ver PUBLICAR.md) -->
   <link rel="canonical" href="https://bosco-2009.github.io/empresa-jp/">
   <link rel="alternate" hreflang="pt-BR" href="https://bosco-2009.github.io/empresa-jp/">
   <link rel="alternate" hreflang="x-default" href="https://bosco-2009.github.io/empresa-jp/">
@@ -39,12 +38,12 @@
   <link rel="preload" href="assets/fonts/plus-jakarta-sans-latin-wght.woff2?v=fa8d31cc" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/tokens.css?v=7ed647ad">
   <link rel="stylesheet" href="assets/css/main.css?v=3ef7bd44">
-  <link rel="stylesheet" href="assets/css/home.css?v=e01bb6c7">
+  <link rel="stylesheet" href="assets/css/home.css?v=22284e4d">
   <link rel="stylesheet" href="assets/css/chat.css?v=b49e6330" media="not all" data-chat-css>
   <link rel="stylesheet" href="assets/css/movimento.css?v=2fbd47c0">
 
   <!-- Síncronos e pequenos: marcam o <html> antes da primeira pintura (ver inicio.js) -->
-  <script src="config.js?v=0c1b57bf"></script>
+  <script src="config.js?v=ea3d212e"></script>
   <script src="assets/js/inicio.js?v=43d42fdb"></script>
   <script src="assets/js/main.js?v=d3aa37a3" defer></script>
   <script src="assets/js/abertura.js?v=57c49d7f" defer></script>
@@ -196,6 +195,9 @@
             </a>
             <a class="botao botao--contorno-claro botao--grande" href="#como-funciona">Como funciona</a>
           </div>
+          <p class="hero__cliente">
+            <a href="painel/">Já é cliente? <strong>Acessar o painel</strong> <svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg></a>
+          </p>
           <ul class="hero__beneficios" role="list">
             <li><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg> Feito para o celular</li>
             <li><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg> Pagamento seguro pelo Mercado Pago</li>
@@ -428,7 +430,7 @@
             <span class="passo__numero" aria-hidden="true">1</span>
             <div class="passo__corpo">
               <h3 class="passo__titulo">Escolha o plano</h3>
-              <p class="passo__texto">Compare os planos e pague com segurança pelo Mercado Pago.</p>
+              <p class="passo__texto">Compare os planos e contrate com a gente. O pagamento é seguro, pelo Mercado Pago.</p>
               <p class="passo__prazo" data-passo-prazo="pagamento" hidden></p>
             </div>
           </li>
@@ -538,6 +540,47 @@
           <p class="aviso-noscript">Ative o JavaScript para ver os planos ou fale com a gente pelo
             <a href="https://www.instagram.com/portifolio_br/">Instagram @portifolio_br</a>.</p>
         </noscript>
+      </div>
+    </section>
+
+    <!-- ===================== ÁREA DO CLIENTE (painel em painel/: produtos e promoções pelo celular) ===================== -->
+    <section class="secao secao--suave" id="area-do-cliente" aria-labelledby="area-cliente-titulo">
+      <div class="container">
+        <header class="secao__cabecalho">
+          <p class="secao__sobretitulo">Área do cliente</p>
+          <h2 id="area-cliente-titulo" class="secao__titulo">Já é cliente? Atualize seu site pelo celular</h2>
+          <p class="secao__descricao">Com o painel liberado, você mesmo adiciona produtos e promoções no seu site, sem depender de ninguém.</p>
+        </header>
+
+        <ol class="grade-cards area-cliente__passos" role="list">
+          <li class="card">
+            <span class="card__icone"><svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg></span>
+            <h3 class="card__titulo">1. Toque em “Acessar painel”</h3>
+            <p class="card__texto">O botão está aqui embaixo e no topo do site. No celular, ele fica dentro do menu.</p>
+          </li>
+          <li class="card">
+            <span class="card__icone"><svg class="icone" aria-hidden="true"><use href="#i-email"/></svg></span>
+            <h3 class="card__titulo">2. Entre com o seu Gmail</h3>
+            <p class="card__texto">Use a conta Google que você informou para a gente. Não precisa criar senha nova.</p>
+          </li>
+          <li class="card">
+            <span class="card__icone"><svg class="icone" aria-hidden="true"><use href="#i-sacola"/></svg></span>
+            <h3 class="card__titulo">3. Adicione produtos e promoções</h3>
+            <p class="card__texto">Fotos, preço, tamanhos e cores. Em poucos minutos aparece no seu site, e dá para desfazer pelo histórico.</p>
+          </li>
+        </ol>
+
+        <div class="area-cliente__acoes">
+          <a class="botao botao--primario botao--grande" href="painel/">
+            <svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg>
+            Acessar painel
+          </a>
+          <a class="link-whats" data-whats="painel" href="#" target="_blank" rel="noopener" hidden>
+            <svg class="icone" aria-hidden="true"><use href="#i-whatsapp"/></svg>
+            <span>Não consegue entrar? Fale com a gente</span><span class="visualmente-oculto"> (abre o WhatsApp em nova aba)</span>
+          </a>
+        </div>
+        <p class="area-cliente__dica">Dica: dá para deixar o painel na tela inicial do celular, como um aplicativo. O próprio painel mostra como.</p>
       </div>
     </section>
 

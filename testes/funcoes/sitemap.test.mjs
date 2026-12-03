@@ -37,7 +37,7 @@ test('sitemap: nenhuma página noindex de propósito (exemplo, privada, 404, adm
   for (const f of todasAsPaginas()) {
     const h = ler(f);
     const noindex = /<meta name="robots" content="noindex/.test(h);
-    // noindex sem o comentário de rascunho = noindex permanente: nunca no sitemap
+    // noindex sem o comentário de página pública = noindex permanente: nunca no sitemap
     if (noindex && !h.includes(MARCA_PUBLICA)) assert.ok(!urlsNoSitemap.has(urlDe(SITE, f)), `${f} é noindex permanente e está no sitemap`);
     if (f.startsWith('exemplos/') || f.startsWith('admin/') || f === '404.html') {
       assert.ok(!urlsNoSitemap.has(urlDe(SITE, f)), `${f} não pode estar no sitemap`);
@@ -81,7 +81,7 @@ test('detector: página pública nova entra; página noindex sem o comentário f
   const paginas = [...todasAsPaginas(), ...Object.keys(falsas)];
   const lerPagina = (f) => falsas[f] ?? ler(f);
   const lista = paginasDoSitemap(config, { paginas, lerPagina });
-  assert.ok(lista.includes('segmentos/nova.html'), 'página com o comentário de rascunho entra no sitemap');
+  assert.ok(lista.includes('segmentos/nova.html'), 'página com o comentário de página pública entra no sitemap');
   for (const f of ['blog/demo.html', 'exemplos/nova.html', 'admin/nova.html']) assert.ok(!lista.includes(f), `${f} fica fora`);
   const sem = { ...config, portfolio: { ...config.portfolio, projetos: [] } };
   const com = { ...config, portfolio: { ...config.portfolio, projetos: [{ nome: 'x' }] } };

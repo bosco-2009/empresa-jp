@@ -124,6 +124,26 @@
   opcoes.addEventListener('change', atualizarResumo);
   atualizarResumo();
 
+  // ------------------------------------------------------------------ contratação pelo WhatsApp
+  // Com config.pagamento.online === false (Mercado Pago ainda não configurado), os dados e o pagamento online
+  // saem da tela ([data-so-online]) e o botão abre o WhatsApp com o plano escolhido (modelo `contratar`).
+  // Sem número de WhatsApp válido, a página continua com o formulário de sempre.
+  var caixaZap = $('[data-contratar-zap]');
+  var linkZap = caixaZap && $('[data-contratar-zap-link]', caixaZap);
+  var zapApi = window.PBR_whatsapp;
+  var modoWhats = !!(config.pagamento && config.pagamento.online === false && linkZap && zapApi && zapApi.disponivel);
+  function atualizarZap() {
+    var p = planoEscolhido();
+    linkZap.href = zapApi.link('contratar', { plano: p ? p.nome : '', preco: p ? preco(p.precoCentavos) : '' });
+    $('[data-contratar-zap-texto]', caixaZap).textContent = p ? 'Contratar o plano ' + p.nome + ' pelo WhatsApp' : 'Contratar pelo WhatsApp';
+  }
+  if (modoWhats) {
+    form.classList.add('checkout__form--whatsapp');
+    caixaZap.hidden = false;
+    atualizarZap();
+    opcoes.addEventListener('change', atualizarZap);
+  }
+
   // ------------------------------------------------------------------ plano indicado pelo simulador (melhoria 74)
   // Só sem ?plano= na URL: quem chegou por um link já escolheu. Nada é marcado sozinho; "Dispensar" apaga a lembrança.
   (function () {
@@ -418,6 +438,7 @@
 
   var enviando = false;
   form.addEventListener('submit', function (e) {
+    if (modoWhats) { e.preventDefault(); return; } // sem pagamento online: só o botão do WhatsApp contrata
     e.preventDefault();
     if (enviando) return;
     mostrarErro('');
@@ -627,6 +648,7 @@
 
     // "Continuar": 1º campo vazio (ou inválido), depois o aceite; tudo pronto → o botão de pagar
     function primeiroPendente() {
+      if (modoWhats) return linkZap;
       var ordem = ['nome', 'email', 'whatsapp'];
       for (var i = 0; i < ordem.length; i++) {
         if (!campos[ordem[i]].value.trim() || campos[ordem[i]].hasAttribute('aria-invalid')) return campos[ordem[i]];

@@ -5,8 +5,8 @@
 //   node testes/seo/gerar-sitemap.mjs --conferir   # só confere (sai com erro se o sitemap ou o feed estiverem desatualizados)
 //
 // Regras:
-// - Entra no sitemap toda página com o comentário "Rascunho: remover esta linha" (o mesmo que o PUBLICAR.md usa para
-//   achar as páginas públicas). Exemplos fictícios, páginas privadas, 404 e /admin/ ficam sempre fora.
+// - Entra no sitemap toda página com o comentário "Página pública (entra no sitemap)" (o mesmo que o PUBLICAR.md usa
+//   para achar as páginas públicas; no rascunho, o noindex fica logo abaixo dele). Exemplos fictícios, páginas privadas, 404 e /admin/ ficam sempre fora.
 // - portfolio.html só entra quando config.portfolio.projetos tiver itens reais.
 // - lastmod = data do último commit que mexeu na página (git log). Arquivo com alteração ainda não commitada → hoje.
 //   Em clone raso (--depth), a página cujo último commit é a borda do clone mantém o lastmod que já estava no sitemap.
@@ -18,7 +18,7 @@ import vm from 'node:vm';
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const PASTAS = ['', 'blog/', 'segmentos/', 'exemplos/', 'admin/'];
-export const MARCA_PUBLICA = 'Rascunho: remover esta linha';
+export const MARCA_PUBLICA = 'Página pública (entra no sitemap)';
 
 const ler = (f) => readFileSync(RAIZ + f, 'utf8');
 

@@ -23,6 +23,7 @@ const TOKEN = 'ab'.repeat(32);
 const LARGURAS = [320, 375, 768, 1280];
 
 const configTeste = fs.readFileSync(RAIZ + '/config.js', 'utf8')
+  .replace('online: false,', 'online: true,') // contratação online (Mercado Pago); o config.js publicado contrata pelo WhatsApp
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`);
 if (!configTeste.includes(API)) throw new Error('substituição do config falhou');

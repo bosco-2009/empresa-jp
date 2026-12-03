@@ -57,6 +57,21 @@
   margin-top: var(--esp-6);
 }
 
+/* Atalho para a Área do cliente, logo abaixo dos botões do topo */
+.hero__cliente { margin-top: var(--esp-4); font-size: var(--texto-sm); }
+.hero__cliente a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  min-height: 44px;
+  color: var(--cor-texto-invertido-suave);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.hero__cliente a:hover { color: var(--cor-texto-invertido); }
+.hero__cliente strong { color: var(--cor-texto-invertido); }
+.hero__cliente .icone { width: 1rem; height: 1rem; }
+
 .hero__beneficios {
   display: grid;
   gap: var(--esp-2);
@@ -518,6 +533,22 @@
 .sim__exemplo:hover { color: var(--cor-texto-invertido); }
 .sim__exemplo[hidden], .sim__recomendacao[hidden], .sim__espera[hidden] { display: none; }
 
+/* ===================== Área do cliente ===================== */
+.area-cliente__passos { list-style: none; padding: 0; }
+.area-cliente__acoes {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--esp-3);
+  margin-top: var(--esp-6);
+}
+.area-cliente__acoes .link-whats { align-self: center; }
+@media (min-width: 30rem) {
+  .area-cliente__acoes { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .area-cliente__acoes .link-whats { align-self: auto; }
+}
+.area-cliente__dica { margin-top: var(--esp-4); color: var(--cor-texto-suave); font-size: var(--texto-sm); }
+
 /* ===================== CTA final ===================== */
 .cta-final { padding-top: 0; }
 .cta-final__caixa {
@@ -808,10 +839,11 @@
   }
   #servicos { --altura-estimada: 1840px; }
   #para-quem { --altura-estimada: 2560px; }
-  #como-funciona { --altura-estimada: 1380px; }
+  #como-funciona { --altura-estimada: 1425px; }
   #simulador { --altura-estimada: 1350px; }
   #planos { --altura-estimada: 2740px; }
   #garantias { --altura-estimada: 1130px; }
+  #area-do-cliente { --altura-estimada: 1345px; }
   #duvidas { --altura-estimada: 1470px; }
   #contato { --altura-estimada: 550px; }
 }
@@ -822,6 +854,7 @@
   #simulador { --altura-estimada: 820px; }
   #planos { --altura-estimada: 2150px; }
   #garantias { --altura-estimada: 640px; }
+  #area-do-cliente { --altura-estimada: 930px; }
   #duvidas { --altura-estimada: 1120px; }
   #contato { --altura-estimada: 400px; }
 }
@@ -832,6 +865,7 @@
   #simulador { --altura-estimada: 790px; }
   #planos { --altura-estimada: 1100px; }
   #garantias { --altura-estimada: 530px; }
+  #area-do-cliente { --altura-estimada: 680px; }
   #duvidas { --altura-estimada: 1120px; }
   #contato { --altura-estimada: 400px; }
 }

@@ -1,6 +1,7 @@
 // Uso: python3 -m http.server 8080 (na raiz) e, em testes/: node e2e/area-cliente.test.js
 // Área do cliente (/painel/): login com Google (PKCE), conta sem acesso, novo produto com fotos ajustadas em 3:4,
-// promoções, histórico com "Desfazer", situação da publicação e sessão expirada; 320, 375 e 1280 px + axe.
+// promoções, histórico com "Desfazer", situação da publicação, sessão expirada e o painel como aplicativo
+// (tela inicial do celular); 320, 375 e 1280 px + axe.
 // A Edge Function painel-site roda de verdade (supabase/functions/_shared/painel-site.ts) dentro do teste,
 // com Supabase, GitHub e Resend simulados em memória. Nada sai da máquina.
 const { chromium } = require('playwright');
@@ -103,8 +104,9 @@ function sessao(token) {
 
   const browser = await chromium.launch();
 
-  async function novaPagina(largura, token) {
-    const ctx = await browser.newContext({ viewport: { width: largura, height: 800 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' });
+  async function novaPagina(largura, token, extra = {}) {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: largura, height: 800 }, timezoneId: 'America/Sao_Paulo', locale: 'pt-BR' }, extra.contexto));
+    if (extra.script) await ctx.addInitScript(extra.script);
     await ctx.addInitScript(({ chave, valor }) => {
       if (location.port !== '8080' || sessionStorage.getItem('__semeado')) return;
       sessionStorage.setItem('__semeado', '1');
@@ -425,6 +427,62 @@ function sessao(token) {
     ok(await p.evaluate(() => !localStorage.getItem('pbr-area-cliente')), 'Sair apaga a sessão');
     await p.reload({ waitUntil: 'networkidle' });
     ok(await visivel(p, '[data-tela="login"]'), 'depois de sair, recarregar mostra o login');
+    await p.context().close();
+
+    // ---------------------------------------------------------------- 8. aplicativo (tela inicial do celular)
+    console.log('8. Aplicativo (tela inicial do celular)');
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    const abrirPainel = async (pg) => {
+      await pg.goto(SITE + 'painel/', { waitUntil: 'networkidle' });
+      await pg.waitForSelector('[data-tela="painel"]:not([hidden])');
+    };
+    p = await novaPagina(375, 'tok-ana');
+    await abrirPainel(p);
+    const cdp = await p.context().newCDPSession(p);
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+    ok(installabilityErrors.length === 0, 'o Chrome aceita instalar o painel' + (installabilityErrors.length ? ' -> ' + installabilityErrors.map((e) => e.errorId).join(', ') : ''));
+    const manifesto = await cdp.send('Page.getAppManifest');
+    ok(/\/painel\/manifest\.webmanifest$/.test(manifesto.url) && manifesto.errors.length === 0, 'manifest do painel lido sem erros');
+    ok(!(await visivel(p, '[data-instalar]')), 'sem o aviso do Chrome, o cartão fica escondido');
+    // o Chrome avisa que o painel pode ser instalado (beforeinstallprompt)
+    await p.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => { window.__instalacoes = (window.__instalacoes || 0) + 1; return Promise.resolve(); };
+      e.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+      window.dispatchEvent(e);
+      window.__padraoEvitado = e.defaultPrevented;
+    });
+    ok(await visivel(p, '[data-instalar-botao]') && !(await visivel(p, '[data-instalar-iphone]')), 'Android: botão "Instalar aplicativo", sem os passos do iPhone');
+    ok(await p.evaluate(() => window.__padraoEvitado), 'a faixa automática do Chrome dá lugar ao cartão do painel');
+    await axe(p, 'convite do aplicativo 375');
+    await p.screenshot({ path: SAIDA + '/area-cliente-app-375.png' });
+    await p.click('[data-instalar-botao]');
+    ok((await p.evaluate(() => window.__instalacoes)) === 1, 'o botão abre a instalação do Chrome');
+    await p.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    ok(/^Pronto!/.test(await texto(p, '[data-instalar-texto]')) && !(await visivel(p, '[data-instalar-botao]')), 'instalado: avisa que o ícone está na tela inicial');
+    await p.click('[data-instalar-fechar]');
+    ok(!(await visivel(p, '[data-instalar]')), '"Fechar" esconde o cartão');
+    ok(p.erros.length === 0, 'sem erros no console' + (p.erros.length ? ' -> ' + p.erros.join(' | ') : ''));
+    await p.context().close();
+
+    p = await novaPagina(320, 'tok-ana', { contexto: { userAgent: IPHONE, isMobile: true, hasTouch: true } });
+    await abrirPainel(p);
+    ok(await visivel(p, '[data-instalar-iphone]') && !(await visivel(p, '[data-instalar-botao]')), 'iPhone: passos Compartilhar → Adicionar à Tela de Início, sem botão');
+    await axe(p, 'passos do iPhone 320');
+    await p.screenshot({ path: SAIDA + '/area-cliente-app-iphone-320.png' });
+    await p.click('[data-instalar-fechar]');
+    ok(!(await visivel(p, '[data-instalar]')), '"Agora não" esconde o cartão');
+    await p.reload({ waitUntil: 'networkidle' });
+    await p.waitForSelector('[data-tela="painel"]:not([hidden])');
+    ok(!(await visivel(p, '[data-instalar]')), '"Agora não" continua valendo ao abrir de novo');
+    await p.context().close();
+
+    p = await novaPagina(375, 'tok-ana', {
+      contexto: { userAgent: IPHONE, isMobile: true, hasTouch: true },
+      script: () => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }),
+    });
+    await abrirPainel(p);
+    ok(!(await visivel(p, '[data-instalar]')), 'aberto pelo ícone (tela cheia): o convite não aparece');
     await p.context().close();
   } finally {
     await browser.close();

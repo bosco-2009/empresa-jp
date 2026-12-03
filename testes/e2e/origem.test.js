@@ -12,6 +12,7 @@ const MP = 'http://localhost:' + (process.env.PORTA_MP || 54400);
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InRlc3RlIn0.assinatura';
 const RAIZ = path.resolve(__dirname, '../..');
 const configTeste = fs.readFileSync(RAIZ + '/config.js', 'utf8')
+  .replace('online: false,', 'online: true,') // contratação online (Mercado Pago); o config.js publicado contrata pelo WhatsApp
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`)
   .replace("{ dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '18:00' },", "{ dias: [0, 1, 2, 3, 4, 5, 6], inicio: '00:00', fim: '23:59' },");
