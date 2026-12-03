@@ -12,3 +12,8 @@ verify_jwt = false
 # briefing-upload: chamada pelo navegador; valida código + token do pedido e gera URL assinada do Storage.
 [functions.briefing-upload]
 verify_jwt = false
+
+# painel-site: Área do cliente (/painel/). Chamada pelo navegador com o login do Google do cliente;
+# a função confere o token em /auth/v1/user, exige Google + e-mail confirmado e o acesso em sites_acessos.
+[functions.painel-site]
+verify_jwt = false
