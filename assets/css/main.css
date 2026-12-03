@@ -336,6 +336,26 @@ main[tabindex="-1"]:focus, [data-foco-ancora]:focus { outline: none; }
   .topo__links a, .topo__cta { white-space: nowrap; }
   .topo__links a { padding: var(--esp-2) var(--esp-3); }
 }
+/* Menu com "Acessar painel" (e "Portfólio", quando houver projetos): até 80rem, links mais juntos para caber numa linha */
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .topo__nav,
+  .topo__nav[data-aberto='true'] { gap: var(--esp-3); }
+  .topo__links { gap: var(--esp-1); }
+  .topo__links a { padding-inline: var(--esp-2); }
+}
+/* "Acessar painel" (Área do cliente): até 72rem o menu horizontal só tem espaço para "Painel";
+   o "Acessar" continua no nome do link para leitores de tela */
+@media (min-width: 64rem) and (max-width: 71.99rem) {
+  .topo__painel { text-transform: capitalize; }
+  .topo__painel-verbo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 
 /* ===================== Cards de serviços ===================== */
 .grade-cards { display: grid; gap: var(--esp-4); }

@@ -44,6 +44,18 @@ const ESPERADO = {
     'resposta-texto': {},
     'recuperar-mensagem': {},
   },
+  'painel/index.html': {
+    // Área do cliente: dados do produto (nenhum token do HTML descreve), preço com teclado numérico com vírgula.
+    'fotos-arquivos': { type: 'file' },
+    'produto-nome': { type: 'text', autocomplete: null },
+    'produto-preco': { type: 'text', inputmode: 'decimal', autocomplete: null },
+    'produto-promocao': { type: 'text', inputmode: 'decimal', autocomplete: null },
+    'produto-descricao': { autocomplete: null },
+    'produto-outros-tamanhos': { type: 'text', autocomplete: null },
+    // Busca de produtos filtra ao digitar: a lista de sugestões do navegador cobriria os resultados.
+    'promocoes-busca': { type: 'search', autocomplete: 'off', enterkeyhint: 'search' },
+    'recorte-zoom': { type: 'range' },
+  },
 };
 
 // Campos criados pelo JS: o objeto de atributos logo depois do marcador no código.
@@ -56,10 +68,14 @@ const ESPERADO_JS = {
   'assets/js/briefing.js': {
     "id: id, type: 'url'": { type: 'url', inputmode: 'url', autocapitalize: 'none', spellcheck: 'false' },
   },
+  'assets/js/painel.js': {
+    "id: idNome": { type: 'text', autocomplete: null },
+    "id: idCampo": { type: 'text', inputmode: 'decimal', autocomplete: null },
+  },
 };
 
 // Únicos campos onde autocomplete="off" é justificado.
-const AUTOCOMPLETE_OFF_PERMITIDO = new Set(['index.html#faq-busca', 'admin/index.html#busca-global']);
+const AUTOCOMPLETE_OFF_PERMITIDO = new Set(['index.html#faq-busca', 'admin/index.html#busca-global', 'painel/index.html#promocoes-busca']);
 
 function paginas(dir = raiz) {
   const fora = new Set(['.git', 'testes', 'supabase', 'node_modules']);
@@ -106,7 +122,7 @@ test('campos de texto do HTML: todos listados e com autocomplete/inputmode esper
   }
 });
 
-test('campos criados pelo JS (chat e links do briefing) com os tokens esperados', () => {
+test('campos criados pelo JS (chat, links do briefing e Área do cliente) com os tokens esperados', () => {
   for (const [arquivo, campos] of Object.entries(ESPERADO_JS)) {
     const src = ler(arquivo);
     for (const [marca, esperado] of Object.entries(campos)) {
@@ -137,7 +153,7 @@ test('autocomplete="off" só onde é justificado', () => {
       if (a.autocomplete === 'off') assert.ok(AUTOCOMPLETE_OFF_PERMITIDO.has(`${pagina}#${a.id}`), `${pagina}#${a.id}: autocomplete="off" sem motivo`);
     }
   }
-  for (const arquivo of ['assets/js/chat.js', 'assets/js/briefing.js', 'assets/js/planos.js']) {
+  for (const arquivo of ['assets/js/chat.js', 'assets/js/briefing.js', 'assets/js/planos.js', 'assets/js/painel.js']) {
     assert.doesNotMatch(ler(arquivo), /autocomplete['"]?\s*[:=,]\s*['"]off/, `${arquivo}: sem autocomplete off`);
   }
 });

@@ -11,6 +11,7 @@
 | 5 | `migrations/20261122120000_acompanhar_pedido.sql` | **Aditiva** (melhoria 30): só a RPC `pedido_acompanhar(codigo, token)` para `pedido.html`. A etapa é derivada do status do pagamento e do status do briefing (que o dono muda no painel); devolve só código, plano, etapa e datas, sem dados pessoais. Sem ela, `pedido.html` mostra "Não foi possível carregar" e o resto do site segue igual |
 | 6 | `migrations/20261123230000_reabrir_pagamento.sql` | **Aditiva** (melhoria 39): só a função `pedido_preferencia_para_reabrir(codigo, token)` (service role) usada pelo modo *reabrir* da Edge Function `criar-pagamento`: devolve a preferência do Checkout Pro de um pedido pendente, sem pagamento em processamento e com até 30 dias. Depois de aplicar, publique de novo a função `criar-pagamento`. Sem a migration ou sem o novo deploy, o botão "Concluir pagamento" de `planos.html` mostra um aviso de erro e o resto segue igual |
 | 7 | `migrations/20261124153000_limite_mensagens_minuto.sql` | **Aditiva** (melhoria 96): substitui só a função `chat_enviar` (mesma assinatura e grants) para recusar mais de **8 mensagens do visitante por minuto**, além do limite antigo de 20 a cada 10 minutos, com o erro `limite_mensagens` (que o widget mostra como "Aguarde um pouco antes de enviar de novo"). Constantes no topo da função. Não precisa de deploy de Edge Function |
+| 8 | `migrations/20261203120000_area_cliente.sql` | **Aditiva** (Área do cliente, `/painel/`): tabelas `sites_clientes`, `sites_acessos` e `sites_mudancas` (RLS: só o admin lê; o cliente nunca lê direto) e as RPCs `painel_*` (só service role) usadas pela Edge Function `painel-site`. Depois de aplicar, publique a função `painel-site` e cadastre o site e os acessos (ver **Área do cliente**). Sem ela, `/painel/` mostra "Não foi possível abrir o painel" e o resto do site segue igual |
 
 Todas são **idempotentes**: rodar de novo não dá erro nem duplica nada.
 
@@ -24,8 +25,12 @@ Como aplicar (qualquer um):
 ## Configurações do projeto (uma vez)
 
 1. **Auth → Sign In / Providers → Email:** manter *Email* ativo e **desligar "Allow new users to sign up"**.
-   O login é só para o dono; ninguém deve conseguir criar conta pelo site. Mesmo que alguém criasse,
+   O admin entra com e-mail e senha; ninguém deve conseguir criar conta pelo site. Mesmo que alguém criasse,
    não teria acesso a nada, porque o RLS exige estar em `public.admins`.
+   A Área do cliente (login com Google) funciona com essa opção desligada **se o usuário do cliente for criado antes**
+   (ver **Área do cliente → Cadastrar o site e quem entra**). Se o login com Google disser "Signups not allowed",
+   o usuário não foi criado: crie-o (preferível) ou ligue a opção; ligada, uma conta nova continua sem acesso a nada
+   (o RLS não dá nada a quem não é admin e a `painel-site` só aceita e-mails de `sites_acessos`).
 2. **Realtime → Settings:** manter permitido o uso de **canais públicos** ("Allow public access" ligado,
    ou seja, *não* marcar "only private channels"). O widget do visitante recebe avisos por um canal Broadcast
    público cujo nome é secreto. Se os canais públicos forem desligados, o chat continua funcionando,
@@ -33,9 +38,9 @@ Como aplicar (qualquer um):
 3. **API Keys:** copiar a **URL do projeto** e a **chave pública** (`anon` ou `sb_publishable_...`) para
    `config.js` → `supabase.url` e `supabase.anonKey`. **Nunca** usar a `service_role`/secret key no front.
 
-## Edge Functions (Mercado Pago)
+## Edge Functions
 
-Código em `functions/criar-pagamento/` e `functions/webhook-mercadopago/`. Os arquivos `index.ts` só ligam o
+Código em `functions/criar-pagamento/`, `functions/webhook-mercadopago/`, `functions/briefing-upload/` e `functions/painel-site/`. Os arquivos `index.ts` só ligam o
 `Deno.serve`; a lógica fica em `functions/_shared/` (pasta com `_` não vira função), escrita só com APIs Web
 (`fetch`, `crypto.subtle`), sem dependências externas.
 
@@ -45,6 +50,7 @@ Código em `functions/criar-pagamento/` e `functions/webhook-mercadopago/`. Os a
 supabase functions deploy criar-pagamento --no-verify-jwt
 supabase functions deploy webhook-mercadopago --no-verify-jwt
 supabase functions deploy briefing-upload --no-verify-jwt
+supabase functions deploy painel-site --no-verify-jwt
 ```
 
 `briefing-upload` (Fase 4) não precisa de secrets novos: usa `SUPABASE_URL` e a chave de serviço automáticas
@@ -55,6 +61,8 @@ e as mesmas `SITE_URL`/`ORIGENS_PERMITIDAS` do CORS.
   valida a origem (CORS), os campos e cobra o preço da tabela `planos`.
 - `webhook-mercadopago` é chamada pelos servidores do Mercado Pago, que não têm JWT do Supabase. A função
   valida a assinatura `x-signature`.
+- `painel-site` recebe o JWT do cliente, mas confere ela mesma (em `/auth/v1/user`), porque também exige login com
+  Google e e-mail confirmado e devolve erros que o painel entende (`sessao_expirada`, `login_google`, `sem_acesso`).
 
 ### Secrets (Edge Functions → Secrets, ou `supabase secrets set NOME=valor`)
 
@@ -65,6 +73,10 @@ e as mesmas `SITE_URL`/`ORIGENS_PERMITIDAS` do CORS.
 | `SITE_URL` | não | URL do site com `/` no final. Padrão: `https://bosco-2009.github.io/empresa-jp/`. Usada nas `back_urls`. |
 | `ORIGENS_PERMITIDAS` | não | Origens aceitas no CORS, separadas por vírgula. Padrão: a origem de `SITE_URL`. `localhost`/`127.0.0.1` são sempre aceitos (desenvolvimento). Ex.: `https://www.meudominio.com.br,https://meudominio.com.br`. |
 | `MP_SANDBOX` | não | `true`/`false` força o uso do `sandbox_init_point`; sem ele, decide pelo prefixo `TEST-` do token. |
+| `GITHUB_TOKEN_PAINEL` | sim, para `painel-site` | Token *fine-grained* do GitHub só com os repositórios dos sites de clientes, permissões **Contents: Read and write** e **Actions: Read** (ver **Área do cliente**). Só aqui, nunca no site nem no repositório. |
+| `RESEND_API_KEY` | não | Chave do [Resend](https://resend.com) para o e-mail de aviso a cada mudança feita pelo painel. Sem ela, a mudança é feita e o histórico registra que o e-mail não foi enviado. |
+| `EMAIL_REMETENTE` | não | Remetente dos avisos. Padrão: `Painel Portfólio BR <onboarding@resend.dev>`, que **só entrega para o e-mail da própria conta Resend**; para mandar a outros endereços, verifique um domínio no Resend e use um remetente dele. |
+| `GITHUB_API_URL`, `RESEND_API_URL` | não | Só para testes (servidores falsos). Padrão: as APIs reais. |
 
 `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já existem automaticamente nas Edge Functions (a função também
 aceita `SUPABASE_SECRET_KEY` com uma chave `sb_secret_...`).
@@ -131,6 +143,94 @@ delete from public.admins where user_id = (select id from auth.users where email
   lê (política em `storage.objects`) e baixa por link temporário de 60 s no painel. SVG não é aceito (pode conter scripts).
 - `briefing_enviar` só aceita na lista `arquivos` caminhos da pasta do próprio pedido **que existem** no bucket.
 - Arquivos removidos da lista pelo cliente continuam no bucket (contam no limite de 20); a limpeza entra na rotina de retenção.
+
+## Área do cliente (`/painel/`)
+
+O cliente entra em `https://bosco-2009.github.io/empresa-jp/painel/` (link "Acessar painel" no topo e no rodapé)
+com a conta Google e, pelo celular, **acrescenta produtos** (fotos recortadas em 3:4, várias por produto, uma por cor)
+e **põe ou tira promoções**. Não há editar nem remover produto pelo painel; cada mudança pode ser **desfeita** no histórico.
+
+Quem grava é a Edge Function `painel-site`: ela faz um commit no repositório do site (catálogo JSON + fotos em
+`pasta_fotos`), e o GitHub Actions do próprio site publica sozinho (2 a 5 minutos). O painel acompanha a publicação
+(`na_fila` → `publicando` → `no_ar`) e avisa por e-mail quem estiver em `emails_aviso`.
+
+### 1. Login com Google
+
+1. **Google Cloud Console** (console.cloud.google.com), num projeto seu:
+   - **APIs e serviços → Tela de consentimento OAuth:** tipo **Externo**, nome "Portfólio BR", e-mail de suporte;
+     escopos só `email`, `profile`, `openid`; depois **Publicar app** (em "Teste", só os e-mails da lista de teste entram).
+   - **Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web:**
+     - Origens JavaScript autorizadas: `https://bosco-2009.github.io`
+     - URIs de redirecionamento autorizados: `https://mqjpccrxsyajcgbdifld.supabase.co/auth/v1/callback`
+   - Copiar o **ID do cliente** e a **chave secreta do cliente**.
+2. **Supabase → Authentication → Sign In / Providers → Google:** ligar, colar o ID e a chave secreta, salvar.
+3. **Supabase → Authentication → URL Configuration → Redirect URLs:** acrescentar
+   `https://bosco-2009.github.io/empresa-jp/painel/` (com domínio próprio, acrescentar também o endereço dele).
+
+O painel usa PKCE e uma sessão própria (`localStorage` `pbr-area-cliente`), separada da sessão do `/admin/`.
+
+### 2. Token do GitHub (`GITHUB_TOKEN_PAINEL`)
+
+GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**:
+
+- **Repository access:** *Only select repositories* → só os repositórios dos sites de clientes (ex.: `bosco-2009/beth-modas`).
+- **Permissions → Repository:** **Contents: Read and write** e **Actions: Read** (Metadata: Read vem junto).
+- Validade: até 1 ano; anote a data para renovar.
+- Colar em **Edge Functions → Secrets** como `GITHUB_TOKEN_PAINEL`. Nunca no site, no repositório nem no chat.
+
+Com o token vencido ou sem permissão, o painel mostra "Não foi possível gravar no site agora" e nada muda.
+
+### 3. E-mail de aviso (opcional, `RESEND_API_KEY`)
+
+Criar conta no Resend → **API Keys → Create API Key** (permissão *Sending access*) → secret `RESEND_API_KEY`.
+Sem domínio verificado, o remetente padrão só entrega para o e-mail da conta Resend (por isso, crie a conta com o
+e-mail do dono). Para avisar outros e-mails, verifique um domínio e defina `EMAIL_REMETENTE`.
+
+### 4. Cadastrar o site e quem entra
+
+Os e-mails **não** ficam no repositório (ele é público): cadastre pelo **SQL Editor**, trocando os exemplos.
+
+1. **Criar os usuários** (necessário com "Allow new users to sign up" desligado): **Authentication → Users → Add user →
+   Create new user**, com o **mesmo e-mail Gmail** da pessoa, qualquer senha forte e **"Auto Confirm User"** marcado.
+   No primeiro login com Google, o Supabase liga a identidade Google a esse usuário pelo e-mail.
+2. **Site e acessos:**
+
+   ```sql
+   insert into public.sites_clientes (slug, nome, url, repositorio, emails_aviso)
+   values ('beth-modas', 'Beth Modas', 'https://bethmodas.com', 'bosco-2009/beth-modas',
+           array['dono@exemplo.com.br'])
+   on conflict (slug) do update
+     set nome = excluded.nome, url = excluded.url, repositorio = excluded.repositorio,
+         emails_aviso = excluded.emails_aviso;
+
+   insert into public.sites_acessos (site_id, email, papel)
+   select id, v.email, v.papel
+     from public.sites_clientes,
+          (values ('cliente@gmail.com', 'cliente'), ('dono@gmail.com', 'dono')) as v(email, papel)
+    where slug = 'beth-modas'
+   on conflict do nothing;
+   ```
+
+   - `email` sempre em **minúsculas** (o banco recusa maiúsculas).
+   - `papel`: `cliente` (a dona do site) ou `dono` (a Portfólio BR); no histórico aparecem como "Cliente" e "Portfólio BR".
+   - `branch` (padrão `main`), `catalogo` (padrão `dados/produtos.json`) e `pasta_fotos` (padrão `assets/img/produtos`)
+     só mudam para sites com outra estrutura.
+3. **Tirar o acesso:** `delete from public.sites_acessos where email = 'cliente@gmail.com';`
+   **Pausar o painel do site:** `update public.sites_clientes set ativo = false where slug = 'beth-modas';`
+
+### Modelo de segurança da Área do cliente
+
+- O navegador nunca lê as tabelas `sites_*` (RLS: só o admin lê) nem chama as RPCs `painel_*` (só `service_role`).
+- A `painel-site` confere o token em `/auth/v1/user` e exige: login pelo **Google**, **e-mail confirmado** e o e-mail
+  em `sites_acessos` de um site **ativo**. Uma conta Google qualquer pode entrar no Supabase, mas vê "Conta sem acesso".
+- O repositório e os caminhos vêm do banco, nunca do navegador; o token do GitHub fica só nos secrets.
+- Tudo o que chega é validado na função: textos (nome ≤ 60, descrição ≤ 400), preço e promoção (promoção menor que o
+  preço), até 12 tamanhos e 12 cores, até **8 fotos JPEG 3:4** de no máximo 1,5 MB (largura de 600 a 1800 px, conferida
+  pelo cabeçalho do JPEG), categorias só as que já existem no catálogo.
+- Commit sem `force` sobre o commit lido: se o site mudou no meio, a função relê e tenta de novo (até 3 vezes), sem apagar mudança de ninguém.
+- **No máximo 30 mudanças por hora por site** (`painel_pode_mudar`); passou disso, o painel pede para esperar.
+- **Desfazer** só funciona se o produto não mudou depois; o produto novo desfeito
+  sai do catálogo junto com as fotos e as miniaturas (`<pasta_fotos>/mini/*.webp`) geradas pela publicação.
 
 ## Modelo de segurança dos pedidos
 

@@ -17,13 +17,17 @@ por quem revisa ou por pedido explícito do coordenador).
    Mobile-first. Hospedado no **GitHub Pages** (arquivos estáticos servidos da raiz da branch `main`).
 2. **Back:** **Supabase**.
    - Banco Postgres com **RLS habilitado em todas as tabelas**, sem exceção. Políticas mínimas e explícitas.
-   - **Auth só para o admin** (dono). Visitantes nunca fazem login.
+   - **Auth só para o admin** (dono) **e para clientes com site no ar** (Área do cliente, `/painel/`, login com Google;
+     mudança aprovada pelo coordenador em 2026-12-03). Visitantes nunca fazem login.
+     O login do Google só dá acesso pela Edge Function `painel-site`, que confere o e-mail em `sites_acessos`;
+     uma conta Google qualquer não lê nenhuma tabela (RLS só libera o admin).
    - **Realtime** para o chat ao vivo.
    - **Edge Functions** para o Mercado Pago:
      - `criar-pagamento`: cria a preferência do **Checkout Pro** e devolve a URL de pagamento.
      - `webhook-mercadopago`: recebe as notificações do MP, consulta o pagamento na API do MP e atualiza o pedido.
    - O **`MP_ACCESS_TOKEN` fica só nos secrets da Edge Function**. Nunca no front, nunca no repositório.
      No front só podem existir a URL do projeto Supabase e a chave pública (anon/publishable).
+     O mesmo vale para `GITHUB_TOKEN_PAINEL` e `RESEND_API_KEY` (Área do cliente).
 3. **Chat ao vivo:**
    - Widget flutuante em **todas** as páginas públicas.
    - Visitante identificado por um **id anônimo** gerado e salvo no navegador (`localStorage`).
@@ -69,6 +73,10 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
 ├── PUBLICAR.md                # Checklist para tirar o rascunho e publicar
 ├── admin/
 │   └── index.html             # Painel do dono: chat, pedidos, leads (Fase 2+)
+├── painel/
+│   └── index.html             # Área do cliente: o cliente entra com o Google e acrescenta produtos e promoções no site
+│                              #   dele pelo celular (Edge Function painel-site grava no repositório do site); noindex.
+│                              #   "Acessar painel" no topo e no rodapé de todas as páginas
 ├── config.js                  # ÚNICO lugar de textos/preços/contatos provisórios
 ├── manifest.webmanifest
 ├── robots.txt
@@ -87,7 +95,8 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
 │   │   ├── exemplos.css       # exemplos.html e exemplos/*.html (paletas --exemplo-* em tokens.css)
 │   │   ├── blog.css           # blog/: lista de artigos e texto longo legível
 │   │   ├── segmentos.css      # segmentos/: benefícios, checklist e cartão do exemplo (usa blog.css + exemplos.css)
-│   │   └── admin.css          # Painel /admin/ (Fase 2+)
+│   │   ├── admin.css          # Painel /admin/ (Fase 2+)
+│   │   └── painel.css         # Área do cliente /painel/ (alvos de toque de 44 px)
 │   ├── js/
 │   │   ├── inicio.js          # Síncrono no <head>: classes sem-js/modo-rascunho antes da 1ª pintura
 │   │   ├── main.js            # Renderiza conteúdo do config.js, menu, JSON-LD dos planos, utilidades, prefetch de planos/exemplos (Speculation Rules "moderate" onde houver + `<link rel=prefetch>` no foco e nos outros navegadores, melhoria 124), PBRRede (sem internet, melhoria 53); foco no destino das âncoras e --altura-topo do cabeçalho (melhoria 107); PBRAviso: avisos temporários ≥ 5 s, presos ao foco/ponteiro e Esc (112); "Continuar com o plano X" no bloco indicado de artigos/segmentos para quem já começou a contratar (116)
@@ -117,6 +126,8 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
 │   │   ├── admin-atalhos.js   # Painel: atalhos g c/p/b/r, /, j/k e ? (desligáveis, WCAG 2.1.4); foco mantido no redesenho (melhoria 41)
 │   │   ├── briefing.js        # Briefing em etapas + upload por URL assinada (Fase 4); rascunho local com retomada da etapa (melhoria 43); revisão com "Editar" por etapa (50); falha de rede/5xx/tempo esgotado com "Tentar de novo" no envio e por arquivo, sem duplicar (82); lembrete "Seu pedido" no topo (plano, prazo de config.planos, próxima etapa, link para pedido.html; área com altura mínima da tela para CLS 0, 126)
 │   │   ├── legal.js           # Preenche termos/privacidade com dados do config.js (Fase 4); os dados já vêm gravados no HTML por testes/legal/gravar.mjs --gravar e ele só troca o que mudou (CLS 0, melhoria 125)
+│   │   ├── painel.js          # Área do cliente: login Google (PKCE, storageKey própria), abas Novo produto/Promoções/Histórico, Desfazer e situação da publicação
+│   │   ├── painel-recorte.js  # Área do cliente: ajuste da foto em 3:4 (arrastar, pinça, zoom, girar) -> JPEG 900x1200 em data: (a CSP não libera blob:)
 │   │   ├── resumo-erros.js    # Resumo "Corrija N campos" com links para os campos (planos e briefing; melhoria 59); erro de campo com "Erro:" no aria-describedby, anunciado uma vez ao sair do campo (102)
 │   │   └── supabase-client.js # Carrega supabase-js do CDN (versão fixa + SRI) sob demanda; preconnect ao Supabase só em planos/briefing/obrigado/pedido e na intenção do chat (94)
 │   ├── fonts/                 # Fontes self-hosted (sem Google Fonts): subconjunto pt-BR, pesos 400–800, ~14 KB
@@ -137,7 +148,8 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
         ├── _shared/                # Lógica testável (só APIs Web; roda no Deno e no Node 22+)
         ├── criar-pagamento/        # Edge Function (Fase 3)
         ├── webhook-mercadopago/    # Edge Function (Fase 3)
-        └── briefing-upload/        # Edge Function: URL assinada do Storage (Fase 4)
+        ├── briefing-upload/        # Edge Function: URL assinada do Storage (Fase 4)
+        └── painel-site/            # Edge Function da Área do cliente: catálogo e fotos no GitHub, histórico, e-mail (Resend)
 ```
 
 ## Identidade visual (definida na Fase 1)

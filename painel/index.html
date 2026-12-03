@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR" data-tema-fixo>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Segurança (CSP). Ao trocar o projeto Supabase ou a versão do supabase-js, atualizar aqui e em todas as páginas (ver PUBLICAR.md).
+       localhost:54321 é o Supabase local usado só em desenvolvimento/testes. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'inline-speculation-rules' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/; style-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https://mqjpccrxsyajcgbdifld.supabase.co wss://mqjpccrxsyajcgbdifld.supabase.co http://localhost:54321 ws://localhost:54321; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Área do cliente — Portfólio BR</title>
+  <meta name="description" content="Painel para clientes da Portfólio BR atualizarem o próprio site pelo celular.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0B1630">
+  <link rel="icon" href="../favicon.ico" sizes="32x32">
+  <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+
+  <link rel="preload" href="../assets/fonts/plus-jakarta-sans-latin-wght.woff2?v=fa8d31cc" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/tokens.css?v=7ed647ad">
+  <link rel="stylesheet" href="../assets/css/main.css?v=3ef7bd44">
+  <link rel="stylesheet" href="../assets/css/painel.css?v=c52b787a">
+
+  <script src="../config.js?v=0c1b57bf" defer></script>
+  <script src="../assets/js/supabase-client.js?v=790738d9" defer></script>
+  <script src="../assets/js/painel-recorte.js?v=951b0f73" defer></script>
+  <script src="../assets/js/painel.js?v=eed520bb" defer></script>
+</head>
+<body class="pnl">
+  <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-foto" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 5 10 3h4l1.5 2"/></symbol>
+    <symbol id="i-girar" viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14.3-4.9"/><path d="M19 3v4h-4"/><path d="M20 13a8 8 0 0 1-14.3 4.9"/><path d="M5 21v-4h4"/></symbol>
+    <symbol id="i-esquerda" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/></symbol>
+  </svg>
+
+  <header class="pnl-topo">
+    <div class="pnl-topo__marca">
+      <img src="../assets/img/logo-icone.svg" width="32" height="32" alt="" decoding="async">
+      <span>Área do cliente <strong>Portfólio BR</strong></span>
+    </div>
+    <div class="pnl-topo__acoes" data-acoes-sessao hidden>
+      <span class="pnl-topo__email" data-email></span>
+      <button class="botao botao--contorno-claro botao--pequeno" type="button" data-sair>Sair</button>
+    </div>
+  </header>
+
+  <main id="conteudo" class="pnl-principal" tabindex="-1">
+    <!-- Carregando -->
+    <section class="pnl-caixa" data-tela="carregando" aria-live="polite">
+      <p>Carregando…</p>
+    </section>
+
+    <!-- Supabase não configurado -->
+    <section class="pnl-caixa" data-tela="sem-config" hidden aria-labelledby="sem-config-titulo">
+      <h1 id="sem-config-titulo" class="pnl-caixa__titulo">Área do cliente indisponível</h1>
+      <p>O painel ainda não está configurado. Fale com a Portfólio BR.</p>
+    </section>
+
+    <!-- Login com Google -->
+    <section class="pnl-caixa" data-tela="login" hidden aria-labelledby="login-titulo">
+      <h1 id="login-titulo" class="pnl-caixa__titulo">Entrar na Área do cliente</h1>
+      <p>Atualize os produtos e as promoções do seu site pelo celular.</p>
+      <p class="pnl-dica">Use a conta Google que você informou à Portfólio BR.</p>
+      <p class="pnl-erro" data-erro-login role="alert" hidden></p>
+      <button class="botao botao--primario pnl-botao-largo" type="button" data-entrar-google>
+        <svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg>
+        Entrar com Google
+      </button>
+      <p class="pnl-dica pnl-dica--rodape"><a href="../">Voltar para o site da Portfólio BR</a></p>
+    </section>
+
+    <!-- Conta sem acesso -->
+    <section class="pnl-caixa" data-tela="sem-acesso" hidden aria-labelledby="sem-acesso-titulo">
+      <h1 id="sem-acesso-titulo" class="pnl-caixa__titulo">Conta sem acesso</h1>
+      <p>A conta <strong data-email-negado></strong> entrou, mas não está liberada para nenhum site.</p>
+      <p class="pnl-dica">Peça à Portfólio BR para liberar este e-mail, ou entre com outra conta Google.</p>
+      <button class="botao botao--contorno" type="button" data-sair>Entrar com outra conta</button>
+    </section>
+
+    <!-- Falha ao carregar -->
+    <section class="pnl-caixa" data-tela="erro" hidden aria-labelledby="erro-titulo">
+      <h1 id="erro-titulo" class="pnl-caixa__titulo">Não foi possível abrir o painel</h1>
+      <p data-erro-texto>Confira a internet e tente de novo.</p>
+      <button class="botao botao--primario" type="button" data-tentar-de-novo>Tentar de novo</button>
+    </section>
+
+    <!-- Painel -->
+    <div class="pnl-painel" data-tela="painel" hidden>
+      <div class="pnl-site">
+        <h1 class="pnl-site__nome" data-site-nome></h1>
+        <div class="pnl-site__acoes">
+          <label class="pnl-site__trocar" data-trocar-site hidden>
+            <span class="visualmente-oculto">Trocar de site</span>
+            <select data-sites></select>
+          </label>
+          <a class="pnl-link" data-site-link href="#" target="_blank" rel="noopener">
+            Ver o site
+            <svg class="icone" aria-hidden="true"><use href="#i-externo"/></svg>
+            <span class="visualmente-oculto">(abre em outra aba)</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Situação da última mudança: gravada, publicando, no ar -->
+      <div class="pnl-publicacao" data-publicacao hidden>
+        <p class="pnl-publicacao__texto" role="status" data-publicacao-texto></p>
+        <a class="pnl-link" data-publicacao-link href="#" target="_blank" rel="noopener" hidden>Ver no site<span class="visualmente-oculto"> (abre em outra aba)</span></a>
+        <button class="pnl-fechar" type="button" data-publicacao-fechar>
+          <svg class="icone" aria-hidden="true"><use href="#i-fechar"/></svg>
+          <span class="visualmente-oculto">Fechar aviso</span>
+        </button>
+      </div>
+
+      <nav class="pnl-abas" aria-label="Seções do painel">
+        <a class="pnl-aba" href="#novo" data-aba-link="novo" aria-current="page">Novo produto</a>
+        <a class="pnl-aba" href="#promocoes" data-aba-link="promocoes">Promoções</a>
+        <a class="pnl-aba" href="#historico" data-aba-link="historico">Histórico</a>
+      </nav>
+
+      <!-- Novo produto -->
+      <section class="pnl-secao" data-aba="novo" aria-labelledby="novo-titulo">
+        <h2 id="novo-titulo" class="pnl-secao__titulo">Novo produto</h2>
+        <form class="pnl-form" data-form-produto novalidate>
+          <fieldset class="pnl-grupo">
+            <legend class="pnl-rotulo">Fotos <span class="pnl-rotulo__extra">(até 8)</span></legend>
+            <p class="pnl-dica" id="fotos-dica">A primeira foto aparece na vitrine. Você ajusta o enquadramento de cada uma.</p>
+            <ul role="list" class="pnl-fotos" data-fotos aria-label="Fotos escolhidas"></ul>
+            <div class="pnl-fotos__acoes">
+              <input class="visualmente-oculto pnl-fotos__entrada" id="fotos-arquivos" type="file" accept="image/*" multiple
+                aria-describedby="fotos-dica fotos-erro" data-fotos-entrada>
+              <label class="botao botao--contorno botao--pequeno pnl-escolher-fotos" for="fotos-arquivos" data-fotos-botao>
+                <svg class="icone" aria-hidden="true"><use href="#i-foto"/></svg>
+                Escolher fotos
+              </label>
+            </div>
+            <p class="pnl-campo__erro" id="fotos-erro" data-erro-campo="fotos" hidden></p>
+          </fieldset>
+
+          <div class="pnl-campo">
+            <label class="pnl-rotulo" for="produto-nome">Nome do produto</label>
+            <input class="pnl-entrada" id="produto-nome" name="nome" type="text" maxlength="60" autocapitalize="sentences" required
+              aria-describedby="produto-nome-erro">
+            <p class="pnl-campo__erro" id="produto-nome-erro" data-erro-campo="nome" hidden></p>
+          </div>
+
+          <div class="pnl-campo">
+            <label class="pnl-rotulo" for="produto-categoria">Categoria</label>
+            <select class="pnl-entrada" id="produto-categoria" name="cat" required aria-describedby="produto-categoria-erro" data-categorias>
+              <option value="">Escolha</option>
+            </select>
+            <p class="pnl-campo__erro" id="produto-categoria-erro" data-erro-campo="cat" hidden></p>
+          </div>
+
+          <div class="pnl-linha">
+            <div class="pnl-campo">
+              <label class="pnl-rotulo" for="produto-preco">Preço (R$)</label>
+              <input class="pnl-entrada" id="produto-preco" name="preco" type="text" inputmode="decimal" enterkeyhint="next"
+                placeholder="89,90" required aria-describedby="produto-preco-erro">
+              <p class="pnl-campo__erro" id="produto-preco-erro" data-erro-campo="preco" hidden></p>
+            </div>
+            <div class="pnl-campo">
+              <label class="pnl-rotulo" for="produto-promocao">Promoção <span class="pnl-rotulo__extra">(opcional)</span></label>
+              <input class="pnl-entrada" id="produto-promocao" name="promocao" type="text" inputmode="decimal" enterkeyhint="next"
+                placeholder="79,90" aria-describedby="produto-promocao-dica produto-promocao-erro">
+              <p class="pnl-dica" id="produto-promocao-dica">Preço com desconto. Em branco = sem promoção.</p>
+              <p class="pnl-campo__erro" id="produto-promocao-erro" data-erro-campo="promocao" hidden></p>
+            </div>
+          </div>
+
+          <div class="pnl-campo">
+            <label class="pnl-rotulo" for="produto-descricao">Descrição</label>
+            <textarea class="pnl-entrada pnl-entrada--texto" id="produto-descricao" name="descricao" rows="4" maxlength="400" required
+              aria-describedby="produto-descricao-dica produto-descricao-erro"></textarea>
+            <p class="pnl-dica" id="produto-descricao-dica">Tecido, modelo, medidas… <span data-contador-descricao>0 de 400</span></p>
+            <p class="pnl-campo__erro" id="produto-descricao-erro" data-erro-campo="descricao" hidden></p>
+          </div>
+
+          <fieldset class="pnl-grupo">
+            <legend class="pnl-rotulo">Tamanhos <span class="pnl-rotulo__extra">(opcional)</span></legend>
+            <div class="pnl-chips" data-tamanhos></div>
+            <div class="pnl-campo">
+              <label class="pnl-dica" for="produto-outros-tamanhos">Outros tamanhos, separados por vírgula</label>
+              <input class="pnl-entrada" id="produto-outros-tamanhos" type="text" maxlength="80" autocapitalize="characters" placeholder="Ex.: 48, 50"
+                aria-describedby="produto-tamanhos-erro" data-outros-tamanhos>
+            </div>
+            <p class="pnl-campo__erro" id="produto-tamanhos-erro" data-erro-campo="tamanhos" hidden></p>
+          </fieldset>
+
+          <fieldset class="pnl-grupo">
+            <legend class="pnl-rotulo">Cores <span class="pnl-rotulo__extra">(opcional)</span></legend>
+            <p class="pnl-dica">Se cada cor tem uma foto, escolha qual. No site, tocar na cor mostra a foto dela.</p>
+            <ul role="list" class="pnl-cores" data-cores></ul>
+            <button class="botao botao--contorno botao--pequeno" type="button" data-adicionar-cor>
+              <svg class="icone" aria-hidden="true"><use href="#i-mais"/></svg>
+              Adicionar cor
+            </button>
+            <p class="pnl-campo__erro" id="produto-cores-erro" data-erro-campo="cores" hidden></p>
+          </fieldset>
+
+          <p class="pnl-erro" data-erro-produto role="alert" hidden></p>
+          <button class="botao botao--primario pnl-botao-largo" type="submit" data-publicar-produto>
+            <svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>
+            Publicar no site
+          </button>
+          <p class="pnl-dica pnl-dica--centro">O produto entra no site em poucos minutos. Dá para desfazer no Histórico.</p>
+        </form>
+      </section>
+
+      <!-- Promoções -->
+      <section class="pnl-secao" data-aba="promocoes" hidden aria-labelledby="promocoes-titulo">
+        <h2 id="promocoes-titulo" class="pnl-secao__titulo">Promoções</h2>
+        <div class="pnl-campo pnl-busca">
+          <label class="pnl-rotulo" for="promocoes-busca">Buscar produto</label>
+          <input class="pnl-entrada" id="promocoes-busca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Nome ou código (ex.: BM-04)" data-busca-produtos>
+        </div>
+        <p class="visualmente-oculto" role="status" data-busca-status></p>
+        <ul role="list" class="pnl-produtos" data-produtos></ul>
+        <p class="pnl-vazio" data-produtos-vazio hidden>Nenhum produto encontrado.</p>
+      </section>
+
+      <!-- Histórico -->
+      <section class="pnl-secao" data-aba="historico" hidden aria-labelledby="historico-titulo">
+        <h2 id="historico-titulo" class="pnl-secao__titulo">Histórico</h2>
+        <p class="pnl-dica">As últimas mudanças feitas pelo painel. Desfazer tira a mudança do site.</p>
+        <ul role="list" class="pnl-historico" data-historico></ul>
+        <p class="pnl-vazio" data-historico-vazio hidden>Nenhuma mudança feita pelo painel ainda.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- Ajuste da foto (recorte 3:4) -->
+  <dialog class="pnl-dialogo pnl-recorte" aria-labelledby="recorte-titulo" data-recorte>
+    <form method="dialog" class="pnl-recorte__caixa">
+      <h2 id="recorte-titulo" class="pnl-dialogo__titulo">Ajustar foto <span data-recorte-contagem></span></h2>
+      <p class="pnl-dica" id="recorte-dica">Arraste para enquadrar e aproxime com dois dedos ou com o zoom.</p>
+      <div class="pnl-recorte__area">
+        <canvas class="pnl-recorte__tela" tabindex="0" role="img" aria-roledescription="área de recorte"
+          aria-label="Foto: arraste ou use as setas do teclado para enquadrar" aria-describedby="recorte-dica" data-recorte-tela></canvas>
+      </div>
+      <p class="pnl-aviso" data-recorte-aviso hidden>Foto pequena: pode ficar sem nitidez no site.</p>
+      <div class="pnl-recorte__controles">
+        <label class="pnl-recorte__zoom">
+          <span>Zoom</span>
+          <input id="recorte-zoom" type="range" min="1" max="4" step="0.01" value="1" data-recorte-zoom>
+        </label>
+        <button class="botao botao--contorno botao--pequeno" type="button" data-recorte-girar>
+          <svg class="icone" aria-hidden="true"><use href="#i-girar"/></svg>
+          Girar
+        </button>
+      </div>
+      <div class="pnl-dialogo__acoes">
+        <button class="botao botao--contorno" type="button" data-recorte-cancelar>Cancelar</button>
+        <button class="botao botao--primario" type="button" data-recorte-usar>Usar foto</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmação -->
+  <dialog class="pnl-dialogo" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto" data-confirmar>
+    <form method="dialog" class="pnl-dialogo__caixa">
+      <h2 id="confirmar-titulo" class="pnl-dialogo__titulo" data-confirmar-titulo></h2>
+      <p id="confirmar-texto" data-confirmar-texto></p>
+      <div class="pnl-dialogo__acoes">
+        <button class="botao botao--contorno" value="nao" data-confirmar-nao>Cancelar</button>
+        <button class="botao botao--primario" value="sim" data-confirmar-sim></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

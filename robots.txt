@@ -5,5 +5,7 @@
 User-agent: *
 Disallow: /admin/
 Disallow: /empresa-jp/admin/
+Disallow: /painel/
+Disallow: /empresa-jp/painel/
 
 Sitemap: https://bosco-2009.github.io/empresa-jp/sitemap.xml
