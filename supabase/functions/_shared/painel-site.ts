@@ -81,10 +81,11 @@ interface Site {
 }
 
 // ----------------------------------------------------------------------------- validação
-// Texto de uma linha: sem caracteres de controle, espaços juntados, entre min e max caracteres.
+// Texto de uma linha: sem caracteres de controle nem invisíveis (\p{Cc}, \p{Cf}, separadores de linha),
+// espaços juntados, entre min e max caracteres.
 export function textoLimpo(valor: unknown, min: number, max: number, erro: string): string {
   if (typeof valor !== 'string') throw new ErroPainel(erro);
-  const t = valor.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\ufeff]/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = valor.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (t.length < min || t.length > max) throw new ErroPainel(erro);
   return t;
 }
@@ -189,7 +190,7 @@ export function reais(valor: number): string {
 }
 
 export function slug(texto: string): string {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'produto';
 }
 
