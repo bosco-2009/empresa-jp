@@ -19,7 +19,8 @@ fs.mkdirSync(SAIDA, { recursive: true });
 const LARGURAS = [320, 375, 768, 1280];
 
 const janela = {};
-vm.runInNewContext(fs.readFileSync(RAIZ + '/config.js', 'utf8'), { window: janela });
+vm.runInNewContext(fs.readFileSync(RAIZ + '/config.js', 'utf8')
+  .replace('online: false,', 'online: true,') // contratação online (Mercado Pago); o config.js publicado contrata pelo WhatsApp, { window: janela });
 const config = janela.PBR_CONFIG;
 const caminho = (chave) => { const [t, s] = chave.split(':'); return (t === 'blog' ? 'blog/' : 'segmentos/') + s + '.html'; };
 const CHAVES = Object.keys(config.planoIndicado);

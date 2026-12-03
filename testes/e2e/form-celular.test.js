@@ -4,6 +4,7 @@
 // validação ao sair do campo (nada enquanto digita), erro lido pelo leitor de tela (aria-describedby,
 // conferido na árvore de acessibilidade do Chromium) e axe/rolagem/console em 4 larguras.
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 const fs = require('fs');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
@@ -16,6 +17,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function abrir(browser, opcoes) {
   const ctx = await browser.newContext(opcoes);
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   await ctx.addInitScript(() => { try { sessionStorage.setItem('pbr_abertura_vista', '1'); } catch (e) { /* */ } });
   const p = await ctx.newPage();
   await p.route('**/__axe.min.js', (r) => r.fulfill({ path: AXE, contentType: 'application/javascript' }));

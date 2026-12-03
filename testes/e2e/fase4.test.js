@@ -15,16 +15,21 @@ const RAIZ = path.resolve(__dirname, '../..');
 const SAIDA = __dirname + '/saida';
 fs.mkdirSync(SAIDA, { recursive: true });
 
-const configOriginal = fs.readFileSync(RAIZ + '/config.js', 'utf8');
+const configOriginal = fs.readFileSync(RAIZ + '/config.js', 'utf8')
+  .replace('online: false,', 'online: true,') // contratação online (Mercado Pago); o config.js publicado contrata pelo WhatsApp;
 const configTeste = configOriginal
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`);
 const configComProjeto = configTeste.replace('projetos: []',
   "projetos: [{ nome: 'Projeto de teste', segmento: 'Teste', url: 'https://example.com', imagem: 'assets/img/og-image.png', alt: 'Captura do projeto de teste' }]");
 const configComDados = configTeste
-  .replace("razaoSocial: '',", "razaoSocial: 'Empresa Teste Ltda',")
-  .replace("email: '' //", "email: 'contato@teste.local' //");
-if (!configTeste.includes(API) || configComProjeto === configTeste || configComDados === configTeste) throw new Error('substituição do config falhou');
+  .replace(/razaoSocial: '[^']*',/, "razaoSocial: 'Empresa Teste Ltda',")
+  .replace(/email: '[^']*' \/\//, "email: 'contato@teste.local' //");
+const configSemDados = configTeste
+  .replace(/razaoSocial: '[^']*',/, "razaoSocial: '',")
+  .replace(/email: '[^']*' \/\//, "email: '' //")
+  .replace(/whatsapp: '\d*', \/\/[^\n]*/, "whatsapp: '', //");
+if (!configTeste.includes(API) || configComProjeto === configTeste || configComDados === configTeste || configSemDados === configTeste) throw new Error('substituição do config falhou');
 
 const psql = (sql) => execSync(process.env.PSQL || `psql -At -d ${process.env.BANCO || 'pbr_e2e'}`, { input: sql }).toString().trim();
 let falhas = 0;
@@ -82,8 +87,13 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
       ok(await semRolagem(p), `${pagina} sem rolagem horizontal em ${w}px`);
       if (w === 320) {
         const texto = await p.textContent('main');
-        ok(texto.includes('[PROVISÓRIO: razão social]') && texto.includes('[PROVISÓRIO: CNPJ]') && texto.includes('[PROVISÓRIO: e-mail]'),
+        ok(!texto.includes('[PROVISÓRIO'), `${pagina}: nenhum [PROVISÓRIO] com o config.js publicado`);
+        const vazia = await novaPagina(browser, { viewport: { width: w, height: 800 } }, configSemDados);
+        await vazia.goto(SITE + pagina, { waitUntil: 'networkidle' });
+        const semDados = await vazia.textContent('main');
+        ok(semDados.includes('[PROVISÓRIO: nome do responsável]') && semDados.includes('[PROVISÓRIO: e-mail]') && semDados.includes('[PROVISÓRIO: WhatsApp]'),
           `${pagina}: dados do dono ausentes aparecem como [PROVISÓRIO]`);
+        await vazia.context().close();
         ok(await p.locator('h1').count() === 1, `${pagina}: um único h1`);
         await axe(p, pagina);
       }
@@ -95,7 +105,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     const p = await novaPagina(browser, { viewport: { width: 1280, height: 800 } }, configComDados);
     await p.goto(SITE + 'termos.html', { waitUntil: 'networkidle' });
     const t = await p.textContent('main');
-    ok(t.includes('Empresa Teste Ltda') && !t.includes('[PROVISÓRIO: razão social]'), 'termos: razão social vem do config.js');
+    ok(t.includes('Empresa Teste Ltda') && !t.includes('[PROVISÓRIO: nome do responsável]'), 'termos: responsável vem do config.js');
     ok((await p.getAttribute('[data-cfg-email] a', 'href')) === 'mailto:contato@teste.local', 'termos: e-mail do controlador vem do config.js');
     ok(t.includes('7 (sete) dias') && t.includes('art. 49'), 'termos: direito de arrependimento (CDC art. 49)');
     ok(await p.locator('[data-cfg-planos] li').count() === 3 && t.includes('Profissional') && t.includes('997'), 'termos: planos, preços e prazos do config.js');

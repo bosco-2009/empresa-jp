@@ -4,6 +4,7 @@
 // planos.html?plano=<id>&retomar=1; "Dispensar" esconde por 7 dias (uma tentativa nova volta a mostrar).
 // Sem rascunho, vencido, plano inexistente ou JSON inválido: nada. CLS 0, axe, teclado, rolagem e console em 4 larguras.
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 const fs = require('fs');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
@@ -22,6 +23,7 @@ function rascunho(extra) {
 }
 async function contexto(browser, viewport, itens) {
   const ctx = await browser.newContext({ viewport: viewport || { width: 1280, height: 800 } });
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   await ctx.addInitScript((itens) => {
     try {
       sessionStorage.setItem('pbr_abertura_vista', '1');
@@ -133,6 +135,7 @@ const visivel = (p) => p.locator('[data-retomada-caixa]').isVisible();
   console.log('\n[4] Modo escuro e axe');
   {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, colorScheme: 'dark' });
+    await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
     await ctx.addInitScript((r) => { sessionStorage.setItem('pbr_abertura_vista', '1'); localStorage.setItem('pbr_checkout_rascunho_v1', r); }, rascunho());
     const p = await pagina(ctx);
     await p.goto(SITE, { waitUntil: 'networkidle' });

@@ -13,16 +13,23 @@
   <meta name="theme-color" content="#0B1630">
   <link rel="icon" href="../favicon.ico" sizes="32x32">
   <link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+  <!-- Aplicativo: "Adicionar à tela inicial" cria o ícone "Meu site", que abre o painel em tela cheia -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Meu site">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
   <link rel="preload" href="../assets/fonts/plus-jakarta-sans-latin-wght.woff2?v=fa8d31cc" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/css/tokens.css?v=7ed647ad">
   <link rel="stylesheet" href="../assets/css/main.css?v=3ef7bd44">
-  <link rel="stylesheet" href="../assets/css/painel.css?v=c52b787a">
+  <link rel="stylesheet" href="../assets/css/painel.css?v=7e1d85a5">
 
-  <script src="../config.js?v=0c1b57bf" defer></script>
+  <script src="../config.js?v=ea3d212e" defer></script>
   <script src="../assets/js/supabase-client.js?v=790738d9" defer></script>
   <script src="../assets/js/painel-recorte.js?v=951b0f73" defer></script>
-  <script src="../assets/js/painel.js?v=eed520bb" defer></script>
+  <script src="../assets/js/painel.js?v=c1acf91b" defer></script>
 </head>
 <body class="pnl">
   <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
@@ -36,6 +43,8 @@
     <symbol id="i-esquerda" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
     <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
     <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-celular" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
+    <symbol id="i-compartilhar" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 10.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8.5a1 1 0 0 0-1-1h-2"/></symbol>
     <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5a8 8 0 0 1 16 0"/></symbol>
   </svg>
 
@@ -72,6 +81,8 @@
         <svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg>
         Entrar com Google
       </button>
+      <!-- Ajuda pelo WhatsApp (config.contato.whatsapp; sem número, fica oculto) -->
+      <p class="pnl-dica pnl-dica--centro" data-ajuda-whats hidden><a href="#" target="_blank" rel="noopener" data-ajuda-whats-link>Não consegue entrar? Fale com a Portfólio BR no WhatsApp<span class="visualmente-oculto"> (abre em nova aba)</span></a></p>
       <p class="pnl-dica pnl-dica--rodape"><a href="../">Voltar para o site da Portfólio BR</a></p>
     </section>
 
@@ -81,6 +92,8 @@
       <p>A conta <strong data-email-negado></strong> entrou, mas não está liberada para nenhum site.</p>
       <p class="pnl-dica">Peça à Portfólio BR para liberar este e-mail, ou entre com outra conta Google.</p>
       <button class="botao botao--contorno" type="button" data-sair>Entrar com outra conta</button>
+      <!-- Ajuda pelo WhatsApp (config.contato.whatsapp; sem número, fica oculto) -->
+      <p class="pnl-dica pnl-dica--centro" data-ajuda-whats hidden><a href="#" target="_blank" rel="noopener" data-ajuda-whats-link>Não consegue entrar? Fale com a Portfólio BR no WhatsApp<span class="visualmente-oculto"> (abre em nova aba)</span></a></p>
     </section>
 
     <!-- Falha ao carregar -->
@@ -116,6 +129,27 @@
           <span class="visualmente-oculto">Fechar aviso</span>
         </button>
       </div>
+
+      <!-- Aplicativo: convite para pôr o painel na tela inicial (some dentro do app instalado e por 30 dias com "Agora não") -->
+      <section class="pnl-instalar" data-instalar hidden aria-labelledby="instalar-titulo">
+        <svg class="icone pnl-instalar__icone" aria-hidden="true"><use href="#i-celular"/></svg>
+        <div class="pnl-instalar__corpo">
+          <h2 id="instalar-titulo" class="pnl-instalar__titulo">Tenha o painel como aplicativo</h2>
+          <p class="pnl-instalar__texto" data-instalar-texto aria-live="polite">Fica um ícone “Meu site” na tela inicial: é só tocar para abrir o painel, sem procurar o link.</p>
+          <ol class="pnl-instalar__passos" data-instalar-iphone hidden>
+            <li>Toque em <strong>Compartilhar</strong> <svg class="icone" aria-hidden="true"><use href="#i-compartilhar"/></svg> (no Safari, fica na barra do navegador).</li>
+            <li>Escolha <strong>Adicionar à Tela de Início</strong> e toque em <strong>Adicionar</strong>.</li>
+            <li>Abra o ícone “Meu site” e entre com o Google mais uma vez (só na primeira vez).</li>
+          </ol>
+          <div class="pnl-instalar__acoes">
+            <button class="botao botao--primario" type="button" data-instalar-botao hidden>
+              <svg class="icone" aria-hidden="true"><use href="#i-celular"/></svg>
+              Instalar aplicativo
+            </button>
+            <button class="pnl-instalar__depois" type="button" data-instalar-fechar>Agora não</button>
+          </div>
+        </div>
+      </section>
 
       <nav class="pnl-abas" aria-label="Seções do painel">
         <a class="pnl-aba" href="#novo" data-aba-link="novo" aria-current="page">Novo produto</a>

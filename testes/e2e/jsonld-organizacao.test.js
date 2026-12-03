@@ -1,6 +1,7 @@
 // Uso: veja testes/README.md (precisa só do servidor estático em :8080).
 // Melhoria 80: o JSON-LD da home (HTML fixo + nós do main.js) junta Organization e WebSite só com dados reais.
-//  - com o config.js atual (contatos vazios/[PROVISÓRIO]): sem email, telephone, contactPoint, legalName, taxID;
+//  - com contatos vazios (como no rascunho): sem email, telephone, contactPoint, legalName, taxID;
+//  - com o config.js publicado: e-mail e telefone da Portfólio BR, sem nada [PROVISÓRIO];
 //  - com contatos preenchidos (config simulado): entram no formato certo, com URLs absolutas do canonical;
 //  - valores marcados [PROVISÓRIO] ou inválidos nunca entram; zero erros no console.
 const { chromium } = require('playwright');
@@ -46,13 +47,23 @@ async function grafo(navegador, config) {
 (async () => {
   const navegador = await chromium.launch();
 
-  console.log('config.js atual (contatos ainda [PROVISÓRIO])');
-  let r = await grafo(navegador, configOriginal);
+  const configVazio = ['whatsapp', 'email', 'razaoSocial', 'cnpj'].reduce((c, campo) => trocar(c, campo, ''), configOriginal);
+  console.log('contatos vazios (como no rascunho)');
+  let r = await grafo(navegador, configVazio);
   let org = r.porId[r.canonical + '#organizacao'];
   ok(org && org.name === 'Portfólio BR' && org.url === r.canonical, 'Organization com nome e url do canonical');
   ok(org && Array.isArray(org.sameAs) && org.sameAs.length === 1 && /^https:\/\/www\.instagram\.com\/[\w.]+\/$/.test(org.sameAs[0]), 'sameAs = Instagram');
   ok(org && !org.email && !org.telephone && !org.contactPoint && !org.legalName && !org.taxID, 'sem contatos nem dados da empresa provisórios');
   ok(r.porId[r.canonical + '#site'] && r.porId[r.canonical + '#site'].publisher['@id'] === r.canonical + '#organizacao', 'WebSite publicado pela Organization');
+  ok(!/provis[óo]rio/i.test(r.brutos), 'nenhum [PROVISÓRIO] no JSON-LD');
+  ok(r.erros.length === 0, 'zero erros no console' + (r.erros.length ? ': ' + r.erros.join(' | ') : ''));
+
+  console.log('config.js publicado');
+  const doConfig = (campo) => configOriginal.match(new RegExp('\\b' + campo + ":\\s*'([^']*)'"))[1];
+  r = await grafo(navegador, configOriginal);
+  org = r.porId[r.canonical + '#organizacao'];
+  ok(doConfig('email') && org.email === doConfig('email'), 'e-mail do config.js entra');
+  ok(doConfig('whatsapp') && org.telephone === '+' + doConfig('whatsapp'), 'WhatsApp do config.js entra como telephone');
   ok(!/provis[óo]rio/i.test(r.brutos), 'nenhum [PROVISÓRIO] no JSON-LD');
   ok(r.erros.length === 0, 'zero erros no console' + (r.erros.length ? ': ' + r.erros.join(' | ') : ''));
 

@@ -19,8 +19,8 @@
 
   var config = {
     // Enquanto true: mostra a faixa "rascunho" no topo das páginas.
-    // Mudar para false só ao publicar, junto com a remoção do <meta name="robots" content="noindex"> (ver PUBLICAR.md).
-    rascunho: true,
+    // Voltar para true só junto com o <meta name="robots" content="noindex"> nas páginas públicas (ver PUBLICAR.md).
+    rascunho: false,
 
     // Supabase (Fase 2). Só a URL do projeto e a chave PÚBLICA (anon ou publishable "sb_publishable_...").
     // NUNCA coloque aqui a service_role/secret key nem o token do Mercado Pago.
@@ -36,23 +36,29 @@
     },
 
     empresa: {
-      razaoSocial: '', // [PROVISÓRIO] razão social que aparece no rodapé (vazio = oculto)
-      cnpj: '', // [PROVISÓRIO] ex.: '00.000.000/0001-00' (vazio = oculto)
-      cidade: '' // [PROVISÓRIO] ex.: 'São Paulo/SP' (vazio = oculto)
+      // Responsável pela Portfólio BR (pessoa física). Com CNPJ: razão social aqui e o trecho do CNPJ de volta
+      // em termos.html e privacidade.html (ver PUBLICAR.md, passo 1).
+      razaoSocial: 'João Pedro Bosco', // rodapé, termos, privacidade e dados estruturados (vazio = oculto)
+      cnpj: '', // ex.: '00.000.000/0001-00' (vazio = oculto; hoje não aparece nos textos legais)
+      cidade: '' // ex.: 'Rio de Janeiro/RJ' (vazio = oculto; hoje só aparece no rodapé)
     },
 
     contato: {
       instagram: 'portifolio_br',
-      whatsapp: '', // [PROVISÓRIO] só dígitos com DDI e DDD, ex.: '5511999999999' (vazio = oculto)
+      whatsapp: '5521971101835', // só dígitos com DDI e DDD (vazio = oculto)
       whatsappMensagem: 'Olá! Vim pelo site da Portfólio BR e quero saber mais sobre os sites.', // [PROVISÓRIO]
       // Mensagens prontas conforme a página (melhoria 24). {plano} e {pagina} são trocados pelo site.
       // Só aparecem quando o `whatsapp` acima estiver preenchido. Modelo vazio = usa a `whatsappMensagem`.
       whatsappModelos: { // [PROVISÓRIO] revisar o tom das mensagens
         plano: 'Olá! Vim pelo site da Portfólio BR e tenho interesse no plano {plano}. Pode me tirar umas dúvidas?',
+        // Botão "Contratar pelo WhatsApp" de planos.html (com pagamento.online: false). {preco} = preço exibido.
+        contratar: 'Olá! Vim pelo site da Portfólio BR e quero contratar o plano {plano} ({preco}). Como seguimos?',
+        // Link "Não consegue entrar?" da Área do cliente (home e painel/).
+        painel: 'Olá! Sou cliente da Portfólio BR e preciso de ajuda para entrar no painel do meu site.',
         comparativo: 'Olá! Estava comparando os planos no site da Portfólio BR e quero ajuda para escolher o melhor para o meu negócio.',
         artigo: 'Olá! Li o artigo "{pagina}" no blog da Portfólio BR e quero conversar sobre um site para o meu negócio.'
       },
-      email: '' // [PROVISÓRIO] ex.: 'contato@seudominio.com.br' (vazio = oculto)
+      email: 'joaopedromenezesbosco95@gmail.com' // vazio = oculto
     },
 
     // Usado pelo chat ao vivo (Fase 2): fora deste horário, o widget oferece o WhatsApp.
@@ -79,6 +85,9 @@
     },
 
     pagamento: {
+      // false = contratação pelo WhatsApp: planos.html mostra o botão do WhatsApp no lugar do formulário de pagamento.
+      // Mudar para true quando o Mercado Pago estiver configurado no Supabase (ver PUBLICAR.md, passo 4).
+      online: false,
       // [PROVISÓRIO] confirmar condições de parcelamento configuradas na conta do Mercado Pago.
       textoParcelamento: 'Pix, boleto ou cartão em até 12x pelo Mercado Pago.'
     },
@@ -103,7 +112,7 @@
     // [PROVISÓRIO] revisar os textos junto com os prazos dos planos.
     comoFunciona: {
       prazos: {
-        pagamento: 'Contratação na hora, pelo site',
+        pagamento: 'Contratação rápida, pelo WhatsApp', // com pagamento.online: true → 'Contratação na hora, pelo site'
         briefing: 'Liberado logo após o pagamento',
         entrega: 'Entrega em até {dias} dias úteis, conforme o plano',
         publicacao: '{suporte} dias de suporte para correções após a publicação'
@@ -247,7 +256,7 @@
       },
       {
         pergunta: 'Pagando com Pix, quando o pedido é confirmado?',
-        resposta: 'Você paga com o QR Code ou o código copia e cola na tela do Mercado Pago. A confirmação costuma levar alguns minutos e aparece na página de acompanhamento do pedido, junto com o link do briefing.',
+        resposta: 'Você paga com o QR Code ou o código copia e cola do Mercado Pago. A confirmação costuma levar alguns minutos e, assim que ela chega, você recebe o link do briefing para contar sobre o seu negócio.',
         palavras: 'pix qr code copia e cola confirmação pagamento aprovado',
         checkout: true
       },

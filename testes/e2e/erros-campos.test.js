@@ -8,6 +8,7 @@
 //  - 320 e 1280 px: sem rolagem horizontal, axe sem violações sérias, console limpo, screenshots.
 // Uso: sirva a raiz (python3 -m http.server 8080) e rode  node testes/e2e/erros-campos.test.js
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 const fs = require('fs');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
@@ -22,6 +23,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function novaPagina(browser, largura) {
   const ctx = await browser.newContext({ viewport: { width: largura, height: 800 } });
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   await ctx.addInitScript(() => {
     try { sessionStorage.setItem('pbr_abertura_vista', '1'); } catch (e) { /* */ }
     // Registra todo texto não vazio que entra na região de anúncio dos erros de campo

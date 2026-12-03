@@ -5,6 +5,7 @@
 // vazio (depois aceite e botão de pagar), some com teclado aberto, não cobre o fim da página nem o botão do chat,
 // CLS 0, entrada animada só sem movimento reduzido, nunca aparece a 768/1280 px nem sem JS; axe e console.
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 const fs = require('fs');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
@@ -17,6 +18,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function abrir(browser, opcoes, caminho) {
   const ctx = await browser.newContext(opcoes);
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   await ctx.addInitScript(() => {
     try { sessionStorage.setItem('pbr_abertura_vista', '1'); } catch (e) { /* */ }
     // CLS acumulado desde a carga
@@ -49,6 +51,7 @@ const focoId = (p) => p.evaluate(() => document.activeElement && (document.activ
   const browser = await chromium.launch();
   const planos = await (async () => {
     const p = await browser.newPage();
+    await comPagamentoOnline(p); // contratação online (o config.js publicado contrata pelo WhatsApp)
     await p.goto(SITE + 'planos.html');
     const r = await p.evaluate(() => {
       const f = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });

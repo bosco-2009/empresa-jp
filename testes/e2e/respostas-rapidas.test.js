@@ -20,7 +20,7 @@ const comSupabase = (cfg, url, chave) => cfg
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${chave}'`);
 const configSemSupabase = comSupabase(configOriginal, '', '');
 const configTeste = comSupabase(configOriginal, API, ANON)
-  .replace("whatsapp: '', // [PROVISÓRIO]", "whatsapp: '5511999999999', //")
+  .replace(/whatsapp: '\d*', \/\/[^\n]*/, "whatsapp: '5511999999999', //")
   // atendimento sempre aberto, exceto quando o teste fixa a hora
   .replace("{ dias: [1, 2, 3, 4, 5], inicio: '09:00', fim: '18:00' },", "{ dias: [0, 1, 2, 3, 4, 5, 6], inicio: '00:00', fim: '23:59' },");
 if (!configTeste.includes(API) || configSemSupabase.includes('supabase.co')) throw new Error('substituição do config falhou');

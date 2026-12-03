@@ -3,6 +3,7 @@
 // logo abaixo do botão de pagar e as dúvidas de checkout (config.faq com checkout: true), com link para cada uma.
 // Melhoria 55: as dúvidas cobrem prazo, depois do pagamento, alterações e pagamento, com JSON-LD FAQPage validado.
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
 const AXE = require.resolve('axe-core/axe.min.js');
@@ -11,6 +12,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function abrir(browser, url, opcoes = {}) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, opcoes));
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   const p = await ctx.newPage();
   p.erros = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') p.erros.push(m.text()); });

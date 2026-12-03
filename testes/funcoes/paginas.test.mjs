@@ -158,14 +158,14 @@ test('sites de exemplo nunca indexáveis nem divulgados como página do site', (
   for (const f of DEMOS) {
     const h = ler(f);
     assert.match(h, /<meta name="robots" content="noindex[,"]/, `${f}: noindex`);
-    assert.doesNotMatch(h, /Rascunho: remover/, `${f}: sem o comentário de rascunho (o noindex fica ao publicar)`);
+    assert.doesNotMatch(h, /Página pública \(entra no sitemap\)/, `${f}: sem o comentário de página pública (o noindex fica ao publicar)`);
     assert.doesNotMatch(h, /<link rel="canonical"|property="og:|name="twitter:/, `${f}: sem canonical nem cartão de compartilhamento`);
     assert.ok(!sitemap.includes(f), `${f}: fora do sitemap.xml`);
   }
   for (const f of PRIVADAS) assert.ok(!sitemap.includes(`/${f}<`), `${f}: fora do sitemap.xml`);
-  // O PUBLICAR.md manda tirar o noindex só das páginas com o comentário de rascunho: elas são exatamente as públicas
-  const comComentario = [...TODAS, ...DEMOS, 'admin/index.html', 'painel/index.html'].filter((f) => ler(f).includes('Rascunho: remover esta linha')).sort();
-  assert.deepEqual(comComentario, [...PUBLICAS].sort(), 'comentário de rascunho só nas páginas públicas');
+  // O PUBLICAR.md põe/tira o noindex só nas páginas com o comentário de página pública: elas são exatamente as públicas
+  const comComentario = [...TODAS, ...DEMOS, 'admin/index.html', 'painel/index.html'].filter((f) => ler(f).includes('Página pública (entra no sitemap)')).sort();
+  assert.deepEqual(comComentario, [...PUBLICAS].sort(), 'comentário de página pública só nas páginas públicas');
 });
 
 test('noindex: privadas sempre; públicas só enquanto config.rascunho = true', () => {

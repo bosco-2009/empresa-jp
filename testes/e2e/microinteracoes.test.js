@@ -2,6 +2,7 @@
 // Microinterações (item 16 do MELHORIAS.md): hover/pressionar nos botões e cards, carregando no checkout,
 // tremor do campo inválido, "+" do FAQ girando, tudo desligado com prefers-reduced-motion.
 const { chromium } = require('playwright');
+const comPagamentoOnline = require('./pagamento-online');
 
 const SITE = process.env.SITE || 'http://localhost:8080/';
 let falhas = 0;
@@ -9,6 +10,7 @@ function ok(cond, msg) { if (cond) console.log('  ✔ ' + msg); else { falhas++;
 
 async function abrir(browser, opcoes = {}, caminho = '') {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, opcoes));
+  await comPagamentoOnline(ctx); // contratação online (o config.js publicado contrata pelo WhatsApp)
   const p = await ctx.newPage();
   p.erros = [];
   p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') p.erros.push(m.text()); });

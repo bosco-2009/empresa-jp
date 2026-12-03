@@ -114,6 +114,37 @@
 .pnl-publicacao:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
 .pnl-publicacao__texto { grid-column: 1; grid-row: 1; font-size: var(--texto-sm); font-weight: var(--peso-semi); }
 .pnl-publicacao .pnl-link { grid-column: 1; grid-row: 2; justify-self: start; }
+/* ---------------- Aplicativo (convite para a tela inicial) ---------------- */
+.pnl-instalar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--esp-3);
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-fundo);
+}
+.pnl-instalar__icone { width: 1.75rem; height: 1.75rem; color: var(--cor-acao-texto-suave); }
+.pnl-instalar__corpo { display: grid; gap: var(--esp-2); min-width: 0; }
+.pnl-instalar__titulo { font-size: var(--texto-base); font-weight: var(--peso-negrito); }
+.pnl-instalar__texto,
+.pnl-instalar__passos { color: var(--cor-texto-suave); font-size: var(--texto-sm); }
+.pnl-instalar__passos { display: grid; gap: var(--esp-1); padding-left: 1.25rem; }
+.pnl-instalar__passos .icone { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
+.pnl-instalar__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-4); margin-top: var(--esp-1); }
+.pnl-instalar__depois {
+  min-height: var(--pnl-alvo);
+  padding: 0 var(--esp-2);
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto);
+  font: inherit;
+  font-size: var(--texto-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.pnl-instalar__depois:hover { text-decoration-thickness: 2px; }
+
 .pnl-fechar {
   grid-column: 2;
   grid-row: 1;

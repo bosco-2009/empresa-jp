@@ -45,8 +45,9 @@ por quem revisa ou por pedido explícito do coordenador).
 
 ## Estado atual
 
-As 5 fases estão concluídas. O site está pronto e em **rascunho** (`rascunho: true` + `noindex`) até o dono
-preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBLICAR.md`**.
+As 5 fases estão concluídas. O site está **publicado desde 2026-12-03** (`rascunho: false`, páginas públicas sem `noindex`),
+com contatos reais no `config.js` e a contratação pelo **WhatsApp** (`pagamento.online: false`) até o Mercado Pago
+ser configurado (`PUBLICAR.md`, passo 4). Para voltar ao rascunho ou ligar o pagamento online, siga o **`PUBLICAR.md`**.
 
 ## Estrutura de pastas
 
@@ -74,9 +75,11 @@ preencher os itens `[PROVISÓRIO]` do `config.js`. Para publicar, siga o **`PUBL
 ├── admin/
 │   └── index.html             # Painel do dono: chat, pedidos, leads (Fase 2+)
 ├── painel/
-│   └── index.html             # Área do cliente: o cliente entra com o Google e acrescenta produtos e promoções no site
+│   ├── index.html             # Área do cliente: o cliente entra com o Google e acrescenta produtos e promoções no site
 │                              #   dele pelo celular (Edge Function painel-site grava no repositório do site); noindex.
 │                              #   "Acessar painel" no topo e no rodapé de todas as páginas
+│   └── manifest.webmanifest   # Aplicativo "Meu site": o painel instalável na tela inicial (Android: botão "Instalar
+│                              #   aplicativo" via beforeinstallprompt; iPhone: passos de Compartilhar; sem service worker)
 ├── config.js                  # ÚNICO lugar de textos/preços/contatos provisórios
 ├── manifest.webmanifest
 ├── robots.txt

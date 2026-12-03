@@ -17,7 +17,8 @@ const RAIZ = path.resolve(__dirname, '../..');
 const SAIDA = __dirname + '/saida';
 fs.mkdirSync(SAIDA, { recursive: true });
 
-const configOriginal = fs.readFileSync(RAIZ + '/config.js', 'utf8');
+const configOriginal = fs.readFileSync(RAIZ + '/config.js', 'utf8')
+  .replace('online: false,', 'online: true,') // contratação online (Mercado Pago); o config.js publicado contrata pelo WhatsApp;
 const configTeste = configOriginal
   .replace(/(supabase:\s*\{\s*url:\s*)'[^']*'/, `$1'${API}'`)
   .replace(/(anonKey:\s*)'[^']*'/, `$1'${ANON}'`);
