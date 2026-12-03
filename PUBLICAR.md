@@ -123,12 +123,15 @@ Troque `https://bosco-2009.github.io/empresa-jp/` pelo novo endereço em **todos
 - `sitemap.xml` e `robots.txt`;
 - `404.html`: troque o prefixo `/empresa-jp/` por `/` em todos os `href`/`src`;
 - Supabase → secrets `SITE_URL` e `ORIGENS_PERMITIDAS` (CORS das Edge Functions);
-- Supabase → Authentication → URL Configuration → Site URL.
+- Supabase → Authentication → URL Configuration → Site URL e, em **Redirect URLs**, o endereço novo de `painel/`;
+- Google Cloud → credencial OAuth da Área do cliente → **Origens JavaScript autorizadas** (o domínio novo).
 
 Depois crie o arquivo `CNAME` com o domínio e configure o DNS conforme a documentação do GitHub Pages.
 
 ## 8. Conferir depois de publicar
 
+- [ ] Área do cliente (`/painel/`): configurada conforme `supabase/README.md` → **Área do cliente** (Google, token do GitHub,
+      site e e-mails cadastrados); entrar com a conta do cliente mostra o site dele.
 - [ ] Home, planos, termos, privacidade e portfólio abrem sem a faixa de rascunho e sem `[PROVISÓRIO]` na tela.
 - [ ] Console do navegador sem erros (inclusive avisos de CSP) em todas as páginas.
 - [ ] Chat:

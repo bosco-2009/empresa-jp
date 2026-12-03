@@ -61,10 +61,10 @@ test('todas as páginas: lang, charset, viewport, um h1, title e description ún
   }
 });
 
-test('CSP idêntica em todas as páginas (e no painel), sem unsafe-inline/eval e com o Supabase do config.js', () => {
+test('CSP idêntica em todas as páginas (e nos painéis /admin/ e /painel/), sem unsafe-inline/eval e com o Supabase do config.js', () => {
   const ref = csp(ler('index.html'));
   assert.ok(ref, 'index.html tem CSP');
-  for (const f of [...TODAS, ...DEMOS, 'admin/index.html']) assert.equal(csp(ler(f)), ref, `${f}: CSP igual à da home`);
+  for (const f of [...TODAS, ...DEMOS, 'admin/index.html', 'painel/index.html']) assert.equal(csp(ler(f)), ref, `${f}: CSP igual à da home`);
   assert.doesNotMatch(ref, /unsafe-inline|unsafe-eval|\*/);
   // melhoria 124: a regra speculationrules (só dados) do main.js entra por esta fonte, nunca por unsafe-inline
   assert.match(ref, /script-src 'self' 'inline-speculation-rules' /, "script-src libera só 'inline-speculation-rules'");
@@ -164,7 +164,7 @@ test('sites de exemplo nunca indexáveis nem divulgados como página do site', (
   }
   for (const f of PRIVADAS) assert.ok(!sitemap.includes(`/${f}<`), `${f}: fora do sitemap.xml`);
   // O PUBLICAR.md manda tirar o noindex só das páginas com o comentário de rascunho: elas são exatamente as públicas
-  const comComentario = [...TODAS, ...DEMOS, 'admin/index.html'].filter((f) => ler(f).includes('Rascunho: remover esta linha')).sort();
+  const comComentario = [...TODAS, ...DEMOS, 'admin/index.html', 'painel/index.html'].filter((f) => ler(f).includes('Rascunho: remover esta linha')).sort();
   assert.deepEqual(comComentario, [...PUBLICAS].sort(), 'comentário de rascunho só nas páginas públicas');
 });
 
@@ -175,6 +175,7 @@ test('noindex: privadas sempre; públicas só enquanto config.rascunho = true', 
     assert.equal(tem, config.rascunho === true, `${f}: noindex ${config.rascunho ? 'obrigatório no rascunho' : 'deve sair ao publicar'} (ver PUBLICAR.md)`);
   }
   assert.match(ler('admin/index.html'), /noindex/);
+  assert.match(ler('painel/index.html'), /<meta name="robots" content="noindex, nofollow">/, 'Área do cliente: sempre noindex');
 });
 
 test('sitemap e robots com as URLs finais; JSON-LD sem avaliações', () => {

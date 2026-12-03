@@ -509,7 +509,8 @@ async function acaoDesfazer(amb: AmbientePainel, f: typeof fetch, gh: Requisicao
   return { ok: true, commit, resumo, email_enviado: enviado };
 }
 
-// Situação da publicação do commit (GitHub Actions). Sem permissão de leitura do Actions: "desconhecido".
+// Situação da publicação do commit (GitHub Actions): na_fila, publicando, no_ar, substituida ou falhou.
+// Sem permissão de leitura do Actions: "desconhecido".
 async function acaoPublicacao(gh: Requisicao, site: Site, c: Record<string, unknown>) {
   if (typeof c.commit !== 'string' || !/^[0-9a-f]{40}$/.test(c.commit)) throw new ErroPainel('commit_invalido');
   const r = await gh('GET', `/repos/${site.repositorio}/actions/runs?branch=${encodeURIComponent(site.branch)}&event=push&per_page=10`);
@@ -517,7 +518,9 @@ async function acaoPublicacao(gh: Requisicao, site: Site, c: Record<string, unkn
   const run = (r.dados.workflow_runs as Record<string, unknown>[]).find((x) => x.head_sha === c.commit);
   if (!run) return { estado: 'na_fila' };
   if (run.status !== 'completed') return { estado: 'publicando' };
-  return { estado: run.conclusion === 'success' ? 'no_ar' : 'falhou' };
+  if (run.conclusion === 'success') return { estado: 'no_ar' };
+  // na fila de publicação, uma mudança mais nova substitui a que esperava; a mais nova publica as duas
+  return { estado: run.conclusion === 'cancelled' ? 'substituida' : 'falhou' };
 }
 
 // ----------------------------------------------------------------------------- handler
