@@ -5,7 +5,11 @@
 //   { acao: 'catalogo', site }                           -> produtos, categorias e histórico
 //   { acao: 'adicionar', site, produto, fotos }          -> novo produto (fotos JPEG 3:4 em base64)
 //   { acao: 'promocao', site, ref, promocao }            -> põe/muda (número) ou encerra (null) a promoção
-//   { acao: 'desfazer', site, mudanca }                  -> desfaz uma mudança do histórico
+//   { acao: 'produto', site, ref }                       -> um produto completo, com as fotos (data:) para editar
+//   { acao: 'editar', site, ref, produto, fotos }        -> muda o produto; cada foto é { manter: 'arquivo.jpg' }
+//                                                           (uma que ele já tem) ou um JPEG 3:4 novo em base64
+//   { acao: 'excluir', site, ref }                       -> tira o produto (e as fotos dele) do site
+//   { acao: 'desfazer', site, mudanca }                  -> desfaz uma mudança do histórico (as fotos apagadas voltam)
 //   { acao: 'publicacao', site, commit }                 -> situação da publicação (GitHub Actions)
 //
 // Segurança:
@@ -195,9 +199,9 @@ export function slug(texto: string): string {
 }
 
 // Próxima referência: mesmo prefixo das outras (ex.: BM-), número seguinte ao maior já usado
-// (inclusive refs antigas, de produtos juntados), com pelo menos 2 dígitos.
-export function proximaRef(produtos: Produto[]): string {
-  const usadas = produtos.flatMap((p) => [p.ref, ...Object.keys(p.antigas || {})]);
+// (inclusive refs antigas, de produtos juntados, e as de produtos excluídos), com pelo menos 2 dígitos.
+export function proximaRef(produtos: Produto[], excluidas: string[] = []): string {
+  const usadas = [...produtos.flatMap((p) => [p.ref, ...Object.keys(p.antigas || {})]), ...excluidas];
   const prefixos: Record<string, number> = {};
   let maior = 0;
   let digitos = 2;
@@ -220,6 +224,35 @@ export function categoriasDo(catalogo: Catalogo): { cat: string; nome: string }[
   return [...vistas].map(([cat, nome]) => ({ cat, nome }));
 }
 
+// Referências de produtos excluídos pelo painel (lista no catálogo; o gerador do site ignora):
+// não voltam a ser usadas, para os links antigos e o "Desfazer" não caírem num produto novo.
+export function refsExcluidas(catalogo: Catalogo): string[] {
+  const lista = catalogo.refs_excluidas;
+  return Array.isArray(lista) ? lista.filter((r): r is string => typeof r === 'string') : [];
+}
+function guardarExcluidas(catalogo: Catalogo, mais: string[], menos: string[] = []) {
+  const lista = [...new Set([...refsExcluidas(catalogo), ...mais])].filter((r) => !menos.includes(r));
+  if (lista.length) catalogo.refs_excluidas = lista;
+  else delete catalogo.refs_excluidas;
+}
+
+// Fotos do produto, na ordem do site (catálogos antigos podem ter só "foto")
+export function fotosDo(p: Produto): string[] {
+  if (Array.isArray(p.fotos) && p.fotos.length) return p.fotos.filter((f): f is string => typeof f === 'string');
+  return typeof p.foto === 'string' && p.foto ? [p.foto] : [];
+}
+// Nome de arquivo simples, sem pasta: o painel só apaga ou lê o que está dentro da pasta de fotos
+const fotoSegura = (nome: unknown): nome is string => typeof nome === 'string' && /^[A-Za-z0-9][\w.-]*$/.test(nome) && !nome.includes('..');
+// Miniatura que a publicação do site gera para cada foto (assets/img/produtos/mini/<nome>.webp)
+const miniDe = (pasta: string, foto: string) => `${pasta}/mini/${foto.replace(/\.\w+$/, '')}.webp`;
+
+// Comparação que não depende da ordem das chaves (o produto lido de volta do JSON do GitHub)
+export function canonico(v: unknown): string {
+  return JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+    : x));
+}
+
 function acharProduto(catalogo: Catalogo, ref: unknown): Produto {
   const p = typeof ref === 'string' ? catalogo.produtos.find((x) => x.ref === ref) : undefined;
   if (!p) throw new ErroPainel('produto_nao_encontrado', 404);
@@ -228,7 +261,7 @@ function acharProduto(catalogo: Catalogo, ref: unknown): Produto {
 
 // Acrescenta o produto ao catálogo; devolve o produto gravado e os nomes dos arquivos das fotos.
 export function acrescentarProduto(catalogo: Catalogo, novo: ProdutoNovo, quantasFotos: number): { produto: Produto; arquivos: string[] } {
-  const ref = proximaRef(catalogo.produtos);
+  const ref = proximaRef(catalogo.produtos, refsExcluidas(catalogo));
   const categorias = categoriasDo(catalogo);
   // o rótulo da categoria segue o dos produtos que já existem (ex.: "Bolsas de couro")
   const categoria = catalogo.produtos.find((p) => p.cat === novo.cat)?.categoria
@@ -257,6 +290,86 @@ export function mudarPromocao(catalogo: Catalogo, ref: unknown, valor: unknown):
   if (depois === antes) throw new ErroPainel('sem_mudanca', 409);
   produto.promocao = depois;
   return { produto, antes, depois };
+}
+
+// Fotos da edição: 1 a 8, na ordem do site. { manter: 'arquivo.jpg' } é uma foto que o produto já tem;
+// texto é um JPEG 3:4 novo (base64), validado como no produto novo.
+export type FotoEditada = { manter: string } | { nova: string };
+export function fotosDaEdicao(fotos: unknown, atuais: string[]): FotoEditada[] {
+  if (!Array.isArray(fotos) || fotos.length < 1 || fotos.length > LIMITES.fotos) throw new ErroPainel('fotos_invalidas');
+  const mantidas = new Set<string>();
+  return fotos.map((f): FotoEditada => {
+    if (f && typeof f === 'object' && !Array.isArray(f)) {
+      const nome = (f as { manter?: unknown }).manter;
+      if (typeof nome !== 'string' || !atuais.includes(nome) || mantidas.has(nome)) throw new ErroPainel('foto_invalida');
+      mantidas.add(nome);
+      return { manter: nome };
+    }
+    return { nova: fotosValidas([f])[0] };
+  });
+}
+
+export interface Edicao { produto: Produto; antes: Produto; arquivosNovos: string[]; removidas: string[] }
+
+// Muda o produto no catálogo. Ficam os campos que o painel não edita (destaque, refs antigas…);
+// a ref antiga de um anúncio juntado acompanha a cor renomeada ("era" = nome de antes) e sai se a cor sair.
+export function editarProduto(catalogo: Catalogo, ref: unknown, entrada: unknown, fotos: FotoEditada[], sufixo: string): Edicao {
+  const produto = acharProduto(catalogo, ref);
+  const antes = structuredClone(produto) as Produto;
+  const novo = produtoValido(entrada, categoriasDo(catalogo), fotos.length);
+  const arquivosNovos: string[] = [];
+  const lista = fotos.map((f) => {
+    if ('manter' in f) return f.manter;
+    const nome = `${slug(novo.nome)}-${produto.ref.toLowerCase()}-${sufixo}-${arquivosNovos.length + 1}.jpg`;
+    arquivosNovos.push(nome);
+    return nome;
+  });
+
+  const coresEntrada = (entrada as { cores?: unknown }).cores;
+  const eras = Array.isArray(coresEntrada)
+    ? coresEntrada.map((c) => (c && typeof c === 'object' && typeof (c as { era?: unknown }).era === 'string' ? (c as { era: string }).era : null))
+    : [];
+  if (produto.antigas && typeof produto.antigas === 'object') {
+    const antigas: Record<string, string> = {};
+    const sairam: string[] = [];
+    for (const [velha, cor] of Object.entries(produto.antigas)) {
+      const i = eras.indexOf(cor);
+      const agora = i >= 0 ? novo.cores[i].nome : novo.cores.find((c) => c.nome === cor)?.nome;
+      if (agora) antigas[velha] = agora;
+      else sairam.push(velha);
+    }
+    if (Object.keys(antigas).length) produto.antigas = antigas;
+    else delete produto.antigas;
+    if (sairam.length) guardarExcluidas(catalogo, sairam);
+  }
+
+  if (novo.cat !== produto.cat) {
+    produto.categoria = catalogo.produtos.find((p) => p !== produto && p.cat === novo.cat)?.categoria
+      || categoriasDo(catalogo).find((c) => c.cat === novo.cat)?.nome || novo.cat;
+  }
+  produto.nome = novo.nome;
+  produto.cat = novo.cat;
+  produto.preco = novo.preco;
+  if (novo.promocao !== undefined) produto.promocao = novo.promocao;
+  else delete produto.promocao;
+  produto.fotos = lista;
+  delete produto.foto;
+  produto.cores = novo.cores;
+  produto.tamanhos = novo.tamanhos;
+  produto.descricao = novo.descricao;
+  if (canonico(produto) === canonico(antes)) throw new ErroPainel('sem_mudanca_produto', 409);
+  const removidas = fotosDo(antes).filter((f) => !lista.includes(f));
+  return { produto, antes, arquivosNovos, removidas };
+}
+
+// Tira o produto do catálogo (o site precisa continuar com ao menos um). A ref (e as antigas dele) não voltam a ser usadas.
+export function excluirProduto(catalogo: Catalogo, ref: unknown): { produto: Produto; indice: number } {
+  const produto = acharProduto(catalogo, ref);
+  if (catalogo.produtos.length <= 1) throw new ErroPainel('ultimo_produto', 409);
+  const indice = catalogo.produtos.indexOf(produto);
+  catalogo.produtos.splice(indice, 1);
+  guardarExcluidas(catalogo, [produto.ref, ...Object.keys(produto.antigas || {})]);
+  return { produto, indice };
 }
 
 // ----------------------------------------------------------------------------- GitHub
@@ -310,14 +423,15 @@ async function lerCatalogo(gh: Requisicao, site: Site, ref: string): Promise<Cat
 
 interface Plano {
   catalogo: Catalogo;
-  fotos?: { caminho: string; sha: string }[];
+  fotos?: { caminho: string; sha: string }[]; // arquivos novos ou restaurados (blob já no repositório)
   apagar?: string[]; // apagados só se existirem no repositório
   mensagem: string;
 }
+interface Apagado { caminho: string; sha: string }
 
 // Grava o catálogo (e fotos) num commit novo no branch do site. Se o branch andar no meio
 // (ex.: a publicação guardou as páginas geradas), lê de novo e refaz a mudança (até 3 vezes).
-async function gravarNoGitHub(gh: Requisicao, site: Site, montar: (catalogo: Catalogo) => Plano): Promise<{ commit: string; plano: Plano }> {
+async function gravarNoGitHub(gh: Requisicao, site: Site, montar: (catalogo: Catalogo) => Plano): Promise<{ commit: string; plano: Plano; apagados: Apagado[] }> {
   const repo = `/repos/${site.repositorio}`;
   for (let tentativa = 0; tentativa < 3; tentativa++) {
     const atual = exigir(await gh('GET', `${repo}/git/ref/heads/${caminhoArquivo(site.branch)}`), 'ref').object.sha as string;
@@ -327,15 +441,22 @@ async function gravarNoGitHub(gh: Requisicao, site: Site, montar: (catalogo: Cat
       { path: site.catalogo, mode: '100644', type: 'blob', content: JSON.stringify(plano.catalogo, null, 2) + '\n' },
       ...(plano.fotos || []).map((x) => ({ path: x.caminho, mode: '100644', type: 'blob', sha: x.sha })),
     ];
+    // o sha de cada arquivo apagado fica no histórico: o "Desfazer" devolve o mesmo arquivo
+    const apagados: Apagado[] = [];
     if (plano.apagar && plano.apagar.length) {
-      const existentes = new Set((exigir(await gh('GET', `${repo}/git/trees/${arvoreAtual}?recursive=1`), 'árvore').tree as { path: string }[])
-        .map((x) => x.path));
-      for (const caminho of plano.apagar) if (existentes.has(caminho)) itens.push({ path: caminho, mode: '100644', type: 'blob', sha: null });
+      const existentes = new Map((exigir(await gh('GET', `${repo}/git/trees/${arvoreAtual}?recursive=1`), 'árvore').tree as { path: string; sha: string }[])
+        .map((x) => [x.path, x.sha]));
+      for (const caminho of new Set(plano.apagar)) {
+        const sha = existentes.get(caminho);
+        if (!sha) continue;
+        itens.push({ path: caminho, mode: '100644', type: 'blob', sha: null });
+        apagados.push({ caminho, sha });
+      }
     }
     const arvore = exigir(await gh('POST', `${repo}/git/trees`, { base_tree: arvoreAtual, tree: itens }), 'nova árvore').sha as string;
     const commit = exigir(await gh('POST', `${repo}/git/commits`, { message: plano.mensagem, tree: arvore, parents: [atual] }), 'novo commit').sha as string;
     const r = await gh('PATCH', `${repo}/git/refs/heads/${caminhoArquivo(site.branch)}`, { sha: commit, force: false });
-    if (r.status === 200) return { commit, plano };
+    if (r.status === 200) return { commit, plano, apagados };
     if (r.status !== 422 && r.status !== 409) exigir(r, 'atualizar o branch');
   }
   throw new ErroPainel('conflito_github', 409);
@@ -386,6 +507,8 @@ async function usuarioDoLogin(amb: AmbientePainel, f: typeof fetch, token: strin
 // ----------------------------------------------------------------------------- ações
 function resumoMudanca(tipo: string, p: Produto, antes: number | null, depois: number | null): string {
   if (tipo === 'produto_novo') return `Novo produto ${p.ref}: ${p.nome} (${reais(p.preco)})`.slice(0, 300);
+  if (tipo === 'produto_editado') return `Produto ${p.ref} editado: ${p.nome}`.slice(0, 300);
+  if (tipo === 'produto_excluido') return `Produto ${p.ref} excluído: ${p.nome}`.slice(0, 300);
   if (tipo === 'promocao') {
     return `${antes === null ? 'Promoção' : 'Promoção mudou'} em ${p.ref} ${p.nome}: de ${reais(p.preco)} por ${reais(depois as number)}`.slice(0, 300);
   }
@@ -416,7 +539,7 @@ async function acaoCatalogo(amb: AmbientePainel, f: typeof fetch, gh: Requisicao
   return {
     site: { id: site.id, nome: site.nome, url: site.url },
     categorias: categoriasDo(catalogo),
-    proxima_ref: proximaRef(catalogo.produtos),
+    proxima_ref: proximaRef(catalogo.produtos, refsExcluidas(catalogo)),
     produtos: catalogo.produtos.map((p) => ({
       ref: p.ref, nome: p.nome, cat: p.cat, categoria: p.categoria, preco: p.preco,
       promocao: typeof p.promocao === 'number' ? p.promocao : null,
@@ -453,6 +576,100 @@ async function acaoAdicionar(amb: AmbientePainel, f: typeof fetch, gh: Requisica
   return { ok: true, ref: produto.ref, commit, mudanca: r.id, resumo, email_enviado: r.email_enviado, url: `${site.url.replace(/\/?$/, '/')}produtos.html#${produto.ref}` };
 }
 
+// Fotos e miniaturas que nenhum produto do catálogo usa mais (caminhos no repositório)
+function semUso(site: Site, catalogo: Catalogo, fotos: string[]): string[] {
+  const emUso = new Set(catalogo.produtos.flatMap(fotosDo));
+  return [...new Set(fotos)].filter((f) => fotoSegura(f) && !emUso.has(f))
+    .flatMap((f) => [`${site.pasta_fotos}/${f}`, miniDe(site.pasta_fotos, f)]);
+}
+// Arquivos apagados que o "Desfazer" devolve: só dentro da pasta de fotos, com sha de blob
+function paraRestaurar(site: Site, lista: unknown): { caminho: string; sha: string }[] {
+  if (!Array.isArray(lista)) return [];
+  const pasta = site.pasta_fotos + '/';
+  return lista.filter((x): x is Apagado => !!x && typeof x.caminho === 'string' && x.caminho.startsWith(pasta) && !x.caminho.includes('..')
+    && typeof x.sha === 'string' && /^[0-9a-f]{40}$/.test(x.sha)).map((x) => ({ caminho: x.caminho, sha: x.sha }));
+}
+const nomesNaPasta = (site: Site, lista: unknown): string[] => (Array.isArray(lista) ? lista : [])
+  .filter((x): x is string => typeof x === 'string' && x.startsWith(site.pasta_fotos + '/'))
+  .map((x) => x.slice(site.pasta_fotos.length + 1));
+
+const TIPOS_IMAGEM: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+// Foto para o painel mostrar (a CSP do painel só aceita imagens data:): a miniatura da publicação, ou a foto inteira
+async function imagemDoSite(gh: Requisicao, site: Site, foto: string): Promise<string> {
+  if (!fotoSegura(foto)) return '';
+  for (const caminho of [miniDe(site.pasta_fotos, foto), `${site.pasta_fotos}/${foto}`]) {
+    const tipo = TIPOS_IMAGEM[(caminho.split('.').pop() || '').toLowerCase()];
+    if (!tipo) continue;
+    const r = await gh('GET', `/repos/${site.repositorio}/contents/${caminhoArquivo(caminho)}?ref=${encodeURIComponent(site.branch)}`);
+    if (r.status === 404) continue;
+    const d = exigir(r, 'foto');
+    if (d && typeof d.content === 'string' && d.content && d.encoding === 'base64') return `data:${tipo};base64,${d.content.replace(/\s/g, '')}`;
+  }
+  return '';
+}
+
+async function acaoProduto(gh: Requisicao, site: Site, c: Record<string, unknown>) {
+  const p = acharProduto(await lerCatalogo(gh, site, site.branch), c.ref);
+  const fotos = await Promise.all(fotosDo(p).map(async (arquivo) => ({ arquivo, src: await imagemDoSite(gh, site, arquivo) })));
+  return {
+    produto: {
+      ref: p.ref, nome: p.nome, cat: p.cat, categoria: p.categoria, preco: p.preco,
+      promocao: typeof p.promocao === 'number' ? p.promocao : null, descricao: p.descricao,
+      tamanhos: p.tamanhos || [],
+      cores: (p.cores || []).map((x) => ({ nome: x.nome, ...(typeof x.foto === 'number' ? { foto: x.foto } : {}) })),
+      fotos,
+    },
+  };
+}
+
+async function acaoEditar(amb: AmbientePainel, f: typeof fetch, gh: Requisicao, site: Site, email: string, c: Record<string, unknown>) {
+  // valida antes de gravar qualquer coisa
+  const atual = await lerCatalogo(gh, site, site.branch);
+  const fotos = fotosDaEdicao(c.fotos, fotosDo(acharProduto(atual, c.ref)));
+  produtoValido(c.produto, categoriasDo(atual), fotos.length);
+  await exigirLimite(amb, f, site);
+  // fotos novas primeiro (o conteúdo não depende do catálogo; uma nova tentativa não reenvia)
+  const shas = await Promise.all(fotos.filter((x): x is { nova: string } => 'nova' in x).map(async (x) =>
+    exigir(await gh('POST', `/repos/${site.repositorio}/git/blobs`, { content: x.nova, encoding: 'base64' }), 'foto').sha as string));
+  // nome novo a cada edição: a publicação só gera a miniatura de um arquivo que ainda não tem
+  const sufixo = Date.now().toString(36);
+  let edicao: Edicao | null = null;
+  const { commit, apagados } = await gravarNoGitHub(gh, site, (catalogo) => {
+    // o branch pode ter andado: as fotos mantidas precisam continuar no produto
+    edicao = editarProduto(catalogo, c.ref, c.produto, fotosDaEdicao(c.fotos, fotosDo(acharProduto(catalogo, c.ref))), sufixo);
+    return {
+      catalogo,
+      fotos: edicao.arquivosNovos.map((nome, i) => ({ caminho: `${site.pasta_fotos}/${nome}`, sha: shas[i] })),
+      apagar: semUso(site, catalogo, edicao.removidas),
+      mensagem: `Painel (${quem(site)}): produto ${edicao.produto.ref} editado - ${edicao.produto.nome}`,
+    };
+  });
+  const e = edicao as unknown as Edicao;
+  const resumo = resumoMudanca('produto_editado', e.produto, null, null);
+  const r = await registrar(amb, f, site, email, 'produto_editado', e.produto.ref, resumo, {
+    antes: e.antes, depois: e.produto, novas: e.arquivosNovos.map((n) => `${site.pasta_fotos}/${n}`), apagadas: apagados,
+  }, commit);
+  return { ok: true, ref: e.produto.ref, commit, mudanca: r.id, resumo, email_enviado: r.email_enviado, url: `${site.url.replace(/\/?$/, '/')}produtos.html#${e.produto.ref}` };
+}
+
+async function acaoExcluir(amb: AmbientePainel, f: typeof fetch, gh: Requisicao, site: Site, email: string, c: Record<string, unknown>) {
+  excluirProduto(await lerCatalogo(gh, site, site.branch), c.ref); // produto existe e não é o último
+  await exigirLimite(amb, f, site);
+  let excluido: { produto: Produto; indice: number } | null = null;
+  const { commit, apagados } = await gravarNoGitHub(gh, site, (catalogo) => {
+    excluido = excluirProduto(catalogo, c.ref);
+    return {
+      catalogo,
+      apagar: semUso(site, catalogo, fotosDo(excluido.produto)),
+      mensagem: `Painel (${quem(site)}): produto ${excluido.produto.ref} excluído - ${excluido.produto.nome}`,
+    };
+  });
+  const { produto, indice } = excluido as unknown as { produto: Produto; indice: number };
+  const resumo = resumoMudanca('produto_excluido', produto, null, null);
+  const r = await registrar(amb, f, site, email, 'produto_excluido', produto.ref, resumo, { produto, indice, apagadas: apagados }, commit);
+  return { ok: true, ref: produto.ref, commit, mudanca: r.id, resumo, email_enviado: r.email_enviado };
+}
+
 async function acaoPromocao(amb: AmbientePainel, f: typeof fetch, gh: Requisicao, site: Site, email: string, c: Record<string, unknown>) {
   if (c.promocao !== null) precoValido(c.promocao, 'promocao_invalida');
   await exigirLimite(amb, f, site);
@@ -483,15 +700,37 @@ async function acaoDesfazer(amb: AmbientePainel, f: typeof fetch, gh: Requisicao
   await exigirLimite(amb, f, site);
 
   const { commit } = await gravarNoGitHub(gh, site, (catalogo) => {
+    const dados = (m.dados || {}) as Record<string, any>;
     if (m.tipo === 'produto_novo') {
       const i = catalogo.produtos.findIndex((p) => p.ref === m.ref);
       if (i < 0) throw new ErroPainel('ja_removido', 409);
       const [produto] = catalogo.produtos.splice(i, 1);
-      // as fotos do produto e as miniaturas que a publicação gerou para elas
-      const pasta = site.pasta_fotos + '/';
-      const fotos = ((m.dados && m.dados.arquivos) || []).filter((x: unknown) => typeof x === 'string' && x.startsWith(pasta) && !x.includes('..'));
-      const minis = fotos.map((x: string) => `${pasta}mini/${x.slice(pasta.length).replace(/\.\w+$/, '')}.webp`);
-      return { catalogo, apagar: [...fotos, ...minis], mensagem: `Painel (${quem(site)}): desfeito o produto ${produto.ref}` };
+      // as fotos do produto (as do cadastro e as de edições depois) e as miniaturas que a publicação gerou
+      const fotos = [...nomesNaPasta(site, dados.arquivos), ...fotosDo(produto)];
+      return { catalogo, apagar: semUso(site, catalogo, fotos), mensagem: `Painel (${quem(site)}): desfeito o produto ${produto.ref}` };
+    }
+    if (m.tipo === 'produto_editado') {
+      const i = catalogo.produtos.findIndex((p) => p.ref === m.ref);
+      if (i < 0) throw new ErroPainel('ja_removido', 409);
+      if (!dados.antes || dados.antes.ref !== m.ref || canonico(catalogo.produtos[i]) !== canonico(dados.depois)) {
+        throw new ErroPainel('mudou_depois', 409);
+      }
+      catalogo.produtos[i] = dados.antes as Produto;
+      return {
+        catalogo,
+        fotos: paraRestaurar(site, dados.apagadas),
+        apagar: semUso(site, catalogo, nomesNaPasta(site, dados.novas)),
+        mensagem: `Painel (${quem(site)}): desfeita a edição de ${m.ref}`,
+      };
+    }
+    if (m.tipo === 'produto_excluido') {
+      const produto = dados.produto as Produto;
+      if (!produto || produto.ref !== m.ref) throw new ErroPainel('mudanca_nao_encontrada', 404);
+      if (catalogo.produtos.some((p) => p.ref === m.ref)) throw new ErroPainel('ja_no_site', 409);
+      const indice = Math.min(Math.max(0, Number(dados.indice) || 0), catalogo.produtos.length);
+      catalogo.produtos.splice(indice, 0, produto);
+      guardarExcluidas(catalogo, [], [produto.ref, ...Object.keys(produto.antigas || {})]);
+      return { catalogo, fotos: paraRestaurar(site, dados.apagadas), mensagem: `Painel (${quem(site)}): produto ${m.ref} de volta` };
     }
     const produto = acharProduto(catalogo, m.ref);
     const atual = typeof produto.promocao === 'number' ? produto.promocao : null;
@@ -561,6 +800,9 @@ export function criarHandlerPainelSite(amb: AmbientePainel, f: typeof fetch = fe
         case 'catalogo': return json(await acaoCatalogo(amb, f, gh, site), 200, cors);
         case 'adicionar': return json(await acaoAdicionar(amb, f, gh, site, email, c), 200, cors);
         case 'promocao': return json(await acaoPromocao(amb, f, gh, site, email, c), 200, cors);
+        case 'produto': return json(await acaoProduto(gh, site, c), 200, cors);
+        case 'editar': return json(await acaoEditar(amb, f, gh, site, email, c), 200, cors);
+        case 'excluir': return json(await acaoExcluir(amb, f, gh, site, email, c), 200, cors);
         case 'desfazer': return json(await acaoDesfazer(amb, f, gh, site, email, c), 200, cors);
         case 'publicacao': return json(await acaoPublicacao(gh, site, c), 200, cors);
         default: throw new ErroPainel('acao_invalida');

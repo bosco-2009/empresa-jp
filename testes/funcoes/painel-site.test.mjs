@@ -326,3 +326,133 @@ test('publicação: situação do commit no GitHub Actions', async () => {
   assert.equal((await chamar(e, { acao: 'publicacao', site: SITE_ID, commit: 'xyz' })).status, 400);
   assert.equal((await chamar(e, { acao: 'apagar_site', site: SITE_ID })).dados.erro, 'acao_invalida');
 });
+
+// ----------------------------------------------------------------------------- editar e excluir produtos
+const b64 = (t) => Buffer.from(t, 'utf8').toString('base64');
+const FOTOS_BM24 = {
+  'assets/img/produtos/t-azul.jpg': 'azul', 'assets/img/produtos/t-verde.jpg': 'verde',
+  'assets/img/produtos/mini/t-azul.webp': 'mini-azul', 'assets/img/produtos/mini/t-verde.webp': 'mini-verde',
+  'assets/img/produtos/bolsa.jpg': 'bolsa',
+};
+const comDestaque = () => ({ ...CATALOGO, produtos: [CATALOGO.produtos[0], { ...CATALOGO.produtos[1], destaque: true }] });
+// Registra a mudança como o banco faria e devolve ela no "Desfazer" (dados passam por JSON, como no jsonb)
+function comHistorico() {
+  const h = { ultima: null, desfeita: false };
+  h.rpcs = {
+    painel_registrar: (a) => { h.ultima = a; h.desfeita = false; return MUDANCA_ID; },
+    painel_mudanca: () => (h.ultima ? [{ id: MUDANCA_ID, tipo: h.ultima.p_tipo, ref: h.ultima.p_ref, resumo: h.ultima.p_resumo, dados: h.ultima.p_dados, desfeita_em: null }] : []),
+  };
+  return h;
+}
+
+test('produto: dados completos e as fotos em data: (a miniatura, ou a foto inteira se ainda não tiver)', async () => {
+  const e = ambiente({ github: githubFalso(CATALOGO, { 'assets/img/produtos/mini/t-azul.webp': 'mini-azul', 'assets/img/produtos/t-verde.jpg': 'verde' }) });
+  const { status, dados } = await chamar(e, { acao: 'produto', site: SITE_ID, ref: 'BM-24' });
+  assert.equal(status, 200, JSON.stringify(dados));
+  assert.deepEqual(dados.produto, {
+    ref: 'BM-24', nome: 'T-shirt de corações', cat: 'vestidos', categoria: 'Vestidos', preco: 30, promocao: 25, descricao: 'T-shirt.',
+    tamanhos: [], cores: [{ nome: 'Azul', foto: 0 }, { nome: 'Verde', foto: 1 }],
+    fotos: [{ arquivo: 't-azul.jpg', src: 'data:image/webp;base64,' + b64('mini-azul') }, { arquivo: 't-verde.jpg', src: 'data:image/jpeg;base64,' + b64('verde') }],
+  });
+  assert.equal(e.github.estado.escritas, 0, 'ler não escreve nada');
+  assert.deepEqual((await chamar(e, { acao: 'produto', site: SITE_ID, ref: 'BM-99' })).dados, { erro: 'produto_nao_encontrado' });
+});
+
+test('editar: muda dados e fotos, apaga as fotos que saíram; destaque e ref antiga ficam; desfazer volta tudo', async () => {
+  const github = githubFalso(comDestaque(), FOTOS_BM24);
+  const h = comHistorico();
+  const e = ambiente({ github, rpcs: h.rpcs });
+  const edicao = {
+    acao: 'editar', site: SITE_ID, ref: 'BM-24',
+    produto: {
+      nome: 'T-shirt de corações', cat: 'praia', preco: '35,00', promocao: null, descricao: 'T-shirt de algodão com estampa.',
+      tamanhos: ['P', 'M'], cores: [{ nome: 'Azul-marinho', era: 'Azul', foto: 1 }, { nome: 'Verde-claro', era: 'Verde', foto: 0 }],
+    },
+    fotos: [FOTO, { manter: 't-azul.jpg' }],
+  };
+  const { status, dados } = await chamar(e, edicao);
+  assert.equal(status, 200, JSON.stringify(dados));
+  assert.equal(dados.url, 'https://loja.exemplo/produtos.html#BM-24');
+  const p = github.catalogo().produtos[1];
+  const nova = p.fotos[0];
+  assert.match(nova, /^t-shirt-de-coracoes-bm-24-[0-9a-z]+-1\.jpg$/, 'foto nova com nome novo (a miniatura é gerada de novo)');
+  assert.deepEqual(p, {
+    ref: 'BM-24', nome: 'T-shirt de corações', cat: 'praia', categoria: 'Moda praia', preco: 35, fotos: [nova, 't-azul.jpg'],
+    cores: [{ nome: 'Azul-marinho', foto: 1 }, { nome: 'Verde-claro', foto: 0 }], tamanhos: ['P', 'M'],
+    descricao: 'T-shirt de algodão com estampa.', antigas: { 'BM-25': 'Verde-claro' }, destaque: true,
+  });
+  assert.equal(github.ler('assets/img/produtos/t-verde.jpg'), undefined, 'a foto que saiu é apagada');
+  assert.equal(github.ler('assets/img/produtos/mini/t-verde.webp'), undefined, 'e a miniatura dela');
+  assert.equal(github.ler('assets/img/produtos/t-azul.jpg'), 'azul', 'a que ficou continua');
+  assert.ok(github.ler('assets/img/produtos/' + nova) !== undefined);
+  assert.equal(github.estado.patches, 1, 'um commit só');
+  assert.equal(github.commits.get(github.estado.ref).message, 'Painel (cliente): produto BM-24 editado - T-shirt de corações');
+  assert.equal(h.ultima.p_tipo, 'produto_editado');
+  assert.equal(h.ultima.p_resumo, 'Produto BM-24 editado: T-shirt de corações');
+  assert.deepEqual(h.ultima.p_dados.antes, comDestaque().produtos[1]);
+  assert.deepEqual(h.ultima.p_dados.apagadas.map((x) => x.caminho), ['assets/img/produtos/t-verde.jpg', 'assets/img/produtos/mini/t-verde.webp']);
+  assert.equal(e.chamadas.emails[0].corpo.subject, 'Loja da Ana: Produto BM-24 editado: T-shirt de corações');
+
+  // depois de uma promoção no mesmo produto, a edição só se desfaz depois de desfazer a promoção
+  const promo = ambiente({ github, rpcs: { painel_mudanca: h.rpcs.painel_mudanca } });
+  assert.equal((await chamar(promo, { acao: 'promocao', site: SITE_ID, ref: 'BM-24', promocao: 30 })).status, 200);
+  const r = await chamar(e, { acao: 'desfazer', site: SITE_ID, mudanca: MUDANCA_ID });
+  assert.deepEqual([r.status, r.dados.erro], [409, 'mudou_depois']);
+  assert.equal((await chamar(promo, { acao: 'promocao', site: SITE_ID, ref: 'BM-24', promocao: null })).status, 200);
+
+  const volta = await chamar(e, { acao: 'desfazer', site: SITE_ID, mudanca: MUDANCA_ID });
+  assert.equal(volta.status, 200, JSON.stringify(volta.dados));
+  assert.deepEqual(github.catalogo().produtos[1], comDestaque().produtos[1], 'o produto volta como era');
+  assert.equal(github.ler('assets/img/produtos/t-verde.jpg'), 'verde', 'a foto apagada volta (mesmo arquivo)');
+  assert.equal(github.ler('assets/img/produtos/mini/t-verde.webp'), 'mini-verde');
+  assert.equal(github.ler('assets/img/produtos/' + nova), undefined, 'a foto nova sai');
+  assert.equal(github.commits.get(github.estado.ref).message, 'Painel (cliente): desfeita a edição de BM-24');
+});
+
+test('editar: recusa foto que não é do produto, dados ruins e edição sem mudança, sem escrever', async () => {
+  const e = ambiente({ github: githubFalso(CATALOGO, FOTOS_BM24) });
+  const bolsa = { nome: 'Bolsa transversal', cat: 'bolsas', preco: 199, descricao: 'Bolsa de couro.', tamanhos: [], cores: [] };
+  const casos = [
+    [{ ref: 'BM-24', produto: bolsa, fotos: [{ manter: 'bolsa.jpg' }] }, 'foto_invalida'],
+    [{ ref: 'BM-01', produto: bolsa, fotos: [{ manter: '../config.js' }] }, 'foto_invalida'],
+    [{ ref: 'BM-01', produto: bolsa, fotos: [{ manter: 'bolsa.jpg' }, { manter: 'bolsa.jpg' }] }, 'foto_invalida'],
+    [{ ref: 'BM-01', produto: bolsa, fotos: [] }, 'fotos_invalidas'],
+    [{ ref: 'BM-01', produto: bolsa, fotos: [jpegFalso(900, 900)] }, 'foto_invalida'],
+    [{ ref: 'BM-01', produto: { ...bolsa, nome: 'ab' }, fotos: [{ manter: 'bolsa.jpg' }] }, 'nome_invalido'],
+    [{ ref: 'BM-01', produto: { ...bolsa, promocao: 199 }, fotos: [{ manter: 'bolsa.jpg' }] }, 'promocao_invalida'],
+    [{ ref: 'BM-01', produto: { ...bolsa, cores: [{ nome: 'Preta', foto: 1 }] }, fotos: [{ manter: 'bolsa.jpg' }] }, 'cores_invalidas'],
+    [{ ref: 'BM-99', produto: bolsa, fotos: [{ manter: 'bolsa.jpg' }] }, 'produto_nao_encontrado'],
+    [{ ref: 'BM-01', produto: bolsa, fotos: [{ manter: 'bolsa.jpg' }] }, 'sem_mudanca_produto'],
+  ];
+  for (const [corpo, erro] of casos) {
+    const r = await chamar(e, { acao: 'editar', site: SITE_ID, ...corpo });
+    assert.equal(r.dados.erro, erro, JSON.stringify(corpo).slice(0, 120));
+  }
+  assert.equal(e.github.estado.escritas, 0);
+});
+
+test('excluir: tira o produto e as fotos, a ref não volta a ser usada; desfazer devolve tudo no mesmo lugar', async () => {
+  const github = githubFalso(CATALOGO, FOTOS_BM24);
+  const h = comHistorico();
+  const e = ambiente({ github, rpcs: h.rpcs });
+  const r = await chamar(e, { acao: 'excluir', site: SITE_ID, ref: 'BM-24' });
+  assert.equal(r.status, 200, JSON.stringify(r.dados));
+  const cat = github.catalogo();
+  assert.deepEqual(cat.produtos.map((p) => p.ref), ['BM-01']);
+  assert.deepEqual(cat.refs_excluidas, ['BM-24', 'BM-25']);
+  for (const f of ['t-azul.jpg', 't-verde.jpg', 'mini/t-azul.webp', 'mini/t-verde.webp']) assert.equal(github.ler('assets/img/produtos/' + f), undefined, f);
+  assert.equal(github.ler('assets/img/produtos/bolsa.jpg'), 'bolsa');
+  assert.equal(github.commits.get(github.estado.ref).message, 'Painel (cliente): produto BM-24 excluído - T-shirt de corações');
+  assert.equal(h.ultima.p_resumo, 'Produto BM-24 excluído: T-shirt de corações');
+  assert.equal((await chamar(e, { acao: 'catalogo', site: SITE_ID })).dados.proxima_ref, 'BM-26', 'BM-24 e BM-25 não voltam');
+  assert.equal(proximaRef([{ ref: 'BM-01' }], ['BM-07']), 'BM-08');
+  assert.deepEqual((await chamar(e, { acao: 'excluir', site: SITE_ID, ref: 'BM-01' })).dados, { erro: 'ultimo_produto' });
+  assert.deepEqual((await chamar(e, { acao: 'excluir', site: SITE_ID, ref: 'BM-24' })).dados, { erro: 'produto_nao_encontrado' });
+
+  const volta = await chamar(e, { acao: 'desfazer', site: SITE_ID, mudanca: MUDANCA_ID });
+  assert.equal(volta.status, 200, JSON.stringify(volta.dados));
+  const depois = github.catalogo();
+  assert.deepEqual(depois, CATALOGO, 'produto de volta na mesma posição, sem a lista de refs excluídas');
+  for (const [f, conteudo] of Object.entries(FOTOS_BM24)) assert.equal(github.ler(f), conteudo, f);
+  assert.deepEqual((await chamar(e, { acao: 'desfazer', site: SITE_ID, mudanca: MUDANCA_ID })).dados, { erro: 'ja_no_site' });
+});

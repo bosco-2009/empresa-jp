@@ -301,10 +301,10 @@ function sessao(token) {
     ok((await p.getAttribute('[data-publicacao-link]', 'href')) === 'https://loja.exemplo/produtos.html#BM-26', 'quando publica: link para o produto no site');
 
     // ---------------------------------------------------------------- 4. promoções
-    console.log('4. Promoções');
-    await p.click('[data-aba-link="promocoes"]');
-    await p.waitForSelector('[data-aba="promocoes"]:not([hidden])');
-    ok(await visivel(p, '[data-aba="promocoes"]') && !(await visivel(p, '[data-aba="novo"]')), 'aba Promoções');
+    console.log('4. Produtos: promoções');
+    await p.click('[data-aba-link="produtos"]');
+    await p.waitForSelector('[data-aba="produtos"]:not([hidden])');
+    ok(await visivel(p, '[data-aba="produtos"]') && !(await visivel(p, '[data-aba="novo"]')), 'aba Produtos');
     ok((await p.$$('[data-produto]')).length === 3, 'lista os produtos, com o novo');
     await p.fill('[data-busca-produtos]', 'bolsa');
     ok((await p.$$eval('[data-produto]', (l) => l.filter((x) => !x.hidden).length)) === 1, 'busca filtra (sem acento/maiúscula)');
@@ -317,7 +317,7 @@ function sessao(token) {
     await p.click('[data-produto="BM-01"] [data-desconto="20"]');
     ok((await p.inputValue('#promocao-valor-BM-01')) === '159,20', 'atalho -20% calcula o preço');
     await axe(p, 'promoções 375');
-    await p.screenshot({ path: SAIDA + '/area-cliente-promocoes-375.png', fullPage: true });
+    await p.screenshot({ path: SAIDA + '/area-cliente-produtos-375.png', fullPage: true });
     await p.click('[data-produto="BM-01"] button[type="submit"]');
     await p.waitForSelector('[data-produto="BM-01"] s');
     ok(github.catalogo().produtos.find((x) => x.ref === 'BM-01').promocao === 159.2, 'promoção gravada no catálogo');
@@ -358,13 +358,106 @@ function sessao(token) {
     ok(novo.fotos.every((n) => github.ler('assets/img/produtos/' + n) === undefined), 'e apaga as fotos dele');
     ok(!(await p.$(`[data-desfazer="${idProduto}"]`)), 'mudança desfeita não tem mais o botão');
     await p.waitForFunction(() => document.querySelectorAll('[data-produto]').length === 2);
-    ok(true, 'lista de promoções atualizada sem o produto');
+    ok(true, 'lista de produtos atualizada sem o produto');
+
+    // ---------------------------------------------------------------- 5b. editar e excluir
+    console.log('5b. Editar e excluir um produto que já está no site');
+    github.colocar('assets/img/produtos/t-azul.jpg', (await fotoJpeg(p, 300, 400, 't-azul.jpg')).buffer.toString('base64'));
+    await p.click('[data-aba-link="produtos"]');
+    await p.waitForSelector('[data-aba="produtos"]:not([hidden])');
+    await p.click('[data-produto="BM-24"] [data-editar]');
+    await p.waitForSelector('[data-editando]:not([hidden])');
+    ok(await visivel(p, '[data-aba="novo"]') && (await texto(p, '[data-form-titulo]')) === 'Editar produto', 'Editar abre o formulário com o produto');
+    ok((await texto(p, '[data-aba-link="novo"]')) === 'Editar produto' && (await texto(p, '[data-editando]')).includes('T-shirt de corações (BM-24)'), 'a aba e o aviso mostram o produto em edição');
+    ok((await p.inputValue('#produto-nome')) === 'T-shirt de corações' && (await p.inputValue('#produto-preco')) === '30,00' &&
+      (await p.inputValue('#produto-categoria')) === 'vestidos' && (await p.inputValue('#produto-promocao')) === '', 'nome, categoria, preço e promoção preenchidos');
+    ok((await p.$$('[data-fotos] li')).length === 2, 'as duas fotos do produto');
+    ok(await p.$eval('[data-fotos] li:first-child img', (i) => i.src.startsWith('data:image/jpeg;base64,') && i.naturalWidth === 300), 'prévia da foto que já está no site');
+    ok((await texto(p, '[data-fotos] li:nth-child(2)')).includes('já no site'), 'foto sem prévia: aviso no lugar da imagem');
+    ok(!(await p.$('[data-fotos] li:first-child [data-foto-ajustar]')), 'foto do site: sem "Ajustar" (trocar a ordem ou remover)');
+    ok((await p.$$eval('[data-cores] input', (l) => l.map((x) => x.value))).join('/') === 'Azul/Verde', 'cores preenchidas');
+    ok((await p.$eval('[data-cores] li:nth-child(2) select', (x) => x.selectedOptions[0].textContent)) === 'Foto 2', 'cada cor com a foto dela');
+    await axe(p, 'editar produto 375');
+    await p.screenshot({ path: SAIDA + '/area-cliente-editar-375.png', fullPage: true });
+
+    await p.click('[data-publicar-produto]');
+    ok(await visivel(p, '[data-erro-campo="descricao"]'), 'produto antigo com descrição curta: pede para completar');
+    ok(!estado.pedidos.some((x) => x.acao === 'editar'), 'nada é enviado com erro');
+    await p.fill('#produto-descricao', 'T-shirt de algodão com estampa de corações.');
+    await p.fill('#produto-preco', '35');
+    await p.fill('#produto-promocao', '29,90');
+    await p.fill('[data-cores] li:nth-child(2) input', 'Verde-claro');
+    await p.click('[data-fotos] li:nth-child(2) [data-foto-remover]');
+    await p.setInputFiles('[data-fotos-entrada]', [await fotoJpeg(p, 900, 1200, 'nova.jpg')]);
+    await p.waitForSelector('[data-recorte][open]');
+    await p.click('[data-recorte-usar]');
+    await p.waitForFunction(() => !document.querySelector('[data-recorte]').open);
+    ok((await p.$$('[data-fotos] li [data-foto-ajustar]')).length === 1, 'foto nova: dá para ajustar');
+    await p.click('[data-publicar-produto]');
+    await p.waitForSelector('[data-aba="produtos"]:not([hidden])');
+    await p.waitForSelector('[data-publicacao]:not([hidden])');
+    ok((await texto(p, '[data-publicacao-texto]')).startsWith('Gravado: Produto BM-24 editado'), 'salva e avisa que está publicando');
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-publicacao')), 'foco no aviso da publicação');
+    const edicao = estado.pedidos.filter((x) => x.acao === 'editar').pop();
+    ok(JSON.stringify(edicao.fotos[0]) === '{"manter":"t-azul.jpg"}' && typeof edicao.fotos[1] === 'string', 'envia a foto que ficou pelo nome e só a nova em JPEG');
+    ok(JSON.stringify(edicao.produto.cores) === '[{"nome":"Azul","foto":0,"era":"Azul"},{"nome":"Verde-claro","era":"Verde"}]', 'cores com o nome de antes');
+    const editado = github.catalogo().produtos.find((x) => x.ref === 'BM-24');
+    ok(editado.preco === 35 && editado.promocao === 29.9 && editado.descricao.startsWith('T-shirt de algodão'), 'preço, promoção e descrição gravados');
+    ok(editado.fotos[0] === 't-azul.jpg' && /^t-shirt-de-coracoes-bm-24-[0-9a-z]+-1\.jpg$/.test(editado.fotos[1]), 'fotos: a que ficou e a nova');
+    ok(JSON.stringify(editado.antigas) === '{"BM-25":"Verde-claro"}', 'a ref antiga acompanha a cor renomeada');
+    ok((await texto(p, '[data-form-titulo]')) === 'Novo produto' && (await texto(p, '[data-aba-link="novo"]')) === 'Novo produto', 'formulário volta a ser de produto novo');
+    await p.waitForFunction(() => /R\$\s?35,00/.test(document.querySelector('[data-produto="BM-24"]').textContent));
+    ok(true, 'lista mostra o preço novo');
+
+    // cancelar uma edição com mudanças pede confirmação
+    await p.click('[data-produto="BM-01"] [data-editar]');
+    await p.waitForSelector('[data-editando]:not([hidden])');
+    await p.fill('#produto-nome', 'Bolsa transversal nova');
+    await p.click('[data-cancelar-edicao]');
+    await p.waitForSelector('[data-confirmar][open]');
+    await p.click('[data-confirmar-sim]');
+    await p.waitForSelector('[data-aba="produtos"]:not([hidden])');
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-editar') === 'BM-01'), 'cancelar volta para a lista, no mesmo produto');
+    ok(github.catalogo().produtos.find((x) => x.ref === 'BM-01').nome === 'Bolsa transversal', 'cancelar não grava nada');
+
+    // excluir: confirma, tira do site; o último produto não sai; o Histórico devolve
+    await p.click('[data-produto="BM-01"] [data-excluir]');
+    await p.waitForSelector('[data-confirmar][open]');
+    ok((await texto(p, '[data-confirmar-texto]')).includes('sai do site, com as fotos'), 'confirma antes de excluir');
+    await axe(p, 'excluir produto 375');
+    await p.click('[data-confirmar-sim]');
+    await p.waitForFunction(() => !document.querySelector('[data-produto="BM-01"]'));
+    ok(!github.catalogo().produtos.some((x) => x.ref === 'BM-01'), 'produto excluído do catálogo');
+    await p.click('[data-produto="BM-24"] [data-excluir]');
+    await p.waitForSelector('[data-confirmar][open]');
+    await p.click('[data-confirmar-sim]');
+    await p.waitForFunction(() => /ao menos um produto/.test(document.querySelector('[data-publicacao-texto]').textContent));
+    ok(github.catalogo().produtos.some((x) => x.ref === 'BM-24'), 'o último produto não sai (mensagem clara)');
+    p.erros = p.erros.filter((e) => !/status of 409/.test(e)); // a recusa (409) é a resposta esperada aqui
+
+    await p.click('[data-aba-link="historico"]');
+    const idEdicao = estado.mudancas.find((m) => m.tipo === 'produto_editado').id;
+    const idExclusao = estado.mudancas.find((m) => m.tipo === 'produto_excluido').id;
+    await p.waitForSelector(`[data-desfazer="${idExclusao}"]`);
+    await p.click(`[data-desfazer="${idExclusao}"]`);
+    await p.waitForSelector('[data-confirmar][open]');
+    ok((await texto(p, '[data-confirmar-texto]')).includes('volta para o site'), 'desfazer a exclusão: explica que o produto volta');
+    await p.click('[data-confirmar-sim]');
+    await p.waitForSelector(`[data-mudanca="${idExclusao}"].pnl-mudanca--desfeita`);
+    ok(github.catalogo().produtos[0].ref === 'BM-01', 'o produto excluído volta, no mesmo lugar');
+    await p.click(`[data-desfazer="${idEdicao}"]`);
+    await p.waitForSelector('[data-confirmar][open]');
+    await p.click('[data-confirmar-sim]');
+    await p.waitForSelector(`[data-mudanca="${idEdicao}"].pnl-mudanca--desfeita`);
+    const voltou = github.catalogo().produtos.find((x) => x.ref === 'BM-24');
+    ok(voltou.preco === 30 && voltou.descricao === 'T-shirt.' && JSON.stringify(voltou.fotos) === '["t-azul.jpg","t-verde.jpg"]', 'desfazer a edição volta o produto como era');
+    ok(github.ler('assets/img/produtos/' + editado.fotos[1]) === undefined, 'e tira a foto nova');
 
     // ---------------------------------------------------------------- 6. larguras
     console.log('6. Larguras e console');
     for (const largura of [320, 1280]) {
       await p.setViewportSize({ width: largura, height: 800 });
-      for (const aba of ['novo', 'promocoes', 'historico']) {
+      for (const aba of ['novo', 'produtos', 'historico']) {
         await p.click(`[data-aba-link="${aba}"]`);
         await p.waitForSelector(`[data-aba="${aba}"]:not([hidden])`);
         ok(await semRolagemLateral(p), `${aba} sem rolagem lateral (${largura})`);
@@ -407,7 +500,7 @@ function sessao(token) {
     // ---------------------------------------------------------------- 7. sessão expirada e sair
     console.log('7. Sessão expirada e Sair');
     estado.tokensInvalidos.add('tok-ana');
-    await p.click('[data-aba-link="promocoes"]');
+    await p.click('[data-aba-link="produtos"]');
     await p.click('[data-produto="BM-01"] [data-promocao-abrir]');
     await p.click('[data-produto="BM-01"] [data-desconto="10"]');
     await p.click('[data-produto="BM-01"] button[type="submit"]');

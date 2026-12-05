@@ -25,7 +25,8 @@ node --test testes/funcoes/*.test.mjs
 - `painel-site.test.mjs`: Edge Function da Área do cliente com GitHub, Resend e RPCs simulados (`painel-site-falsos.mjs`:
   JPEG falso com largura no cabeçalho, catálogo de exemplo, GitHub em memória com conflito de ref): login só Google com e-mail
   confirmado, acesso por `sites_acessos`, validação de produto/fotos/promoção, commit sem `force` com nova tentativa,
-  limite por hora, histórico, desfazer (com fotos e miniaturas) e estado da publicação (`na_fila` … `no_ar`, `substituida`).
+  limite por hora, histórico, desfazer (com fotos e miniaturas), editar e excluir (fotos mantidas pelo nome, refs antigas
+  seguindo a cor renomeada, último produto, desfazer devolvendo arquivos pelo `sha`) e estado da publicação (`na_fila` … `no_ar`, `substituida`).
 - `paginas.test.mjs`: consistência entre as páginas estáticas (CSP igual e coerente com o `config.js`, cabeçalho e rodapé
   iguais aos da home, canonical/OG no subcaminho, imagem OG 1200×630, `noindex` conforme `config.rascunho`, sitemap,
   JSON-LD sem avaliações, 404 com caminhos absolutos, scripts síncronos só `config.js`/`inicio.js`).
@@ -112,8 +113,9 @@ cd testes && npm run chat && npm run chat-limite && npm run area-cliente && npm 
 handler REAL de `painel-site` (estado do banco em memória, GitHub e Resend falsos), a CDN do supabase-js e o `config.js`, e a sessão
 do Google é semeada no `localStorage`. Confere: login com Google (PKCE, `prompt=select_account`) e volta com erro; conta sem acesso;
 produto novo com recorte 3:4 (arrastar, pinça, teclado, girar, aviso de foto pequena, Esc), ordem das fotos, cor com foto, validação
-por campo, catálogo/fotos/e-mail gravados e publicação até "já está no site"; promoções (busca, descontos rápidos, encerrar);
-limite de 30 por hora; histórico e desfazer; sessão expirada e Sair. 320 e 1280 px sem rolagem lateral, recorte cabendo em
+por campo, catálogo/fotos/e-mail gravados e publicação até "já está no site"; aba Produtos: promoções (busca, descontos rápidos,
+encerrar), editar (dados e fotos preenchidos, prévia das fotos do site, cancelar com confirmação) e excluir (confirmação, último produto);
+limite de 30 por hora; histórico e desfazer (inclusive edição e exclusão); sessão expirada e Sair. 320 e 1280 px sem rolagem lateral, recorte cabendo em
 320×640, alvos ≥ 44 px, axe e console limpo.
 
 `avisos-temporarios.test.js` (item 112, servidor estático + Supabase falso para o painel; relógio controlado com `page.clock`):

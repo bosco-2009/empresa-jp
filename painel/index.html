@@ -24,12 +24,12 @@
   <link rel="preload" href="../assets/fonts/plus-jakarta-sans-latin-wght.woff2?v=fa8d31cc" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/css/tokens.css?v=7ed647ad">
   <link rel="stylesheet" href="../assets/css/main.css?v=3ef7bd44">
-  <link rel="stylesheet" href="../assets/css/painel.css?v=7e1d85a5">
+  <link rel="stylesheet" href="../assets/css/painel.css?v=e5f14bd0">
 
   <script src="../config.js?v=ea3d212e" defer></script>
   <script src="../assets/js/supabase-client.js?v=790738d9" defer></script>
   <script src="../assets/js/painel-recorte.js?v=951b0f73" defer></script>
-  <script src="../assets/js/painel.js?v=c1acf91b" defer></script>
+  <script src="../assets/js/painel.js?v=afadb0d6" defer></script>
 </head>
 <body class="pnl">
   <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
@@ -153,13 +153,18 @@
 
       <nav class="pnl-abas" aria-label="Seções do painel">
         <a class="pnl-aba" href="#novo" data-aba-link="novo" aria-current="page">Novo produto</a>
-        <a class="pnl-aba" href="#promocoes" data-aba-link="promocoes">Promoções</a>
+        <a class="pnl-aba" href="#produtos" data-aba-link="produtos">Produtos</a>
         <a class="pnl-aba" href="#historico" data-aba-link="historico">Histórico</a>
       </nav>
 
       <!-- Novo produto -->
       <section class="pnl-secao" data-aba="novo" aria-labelledby="novo-titulo">
-        <h2 id="novo-titulo" class="pnl-secao__titulo">Novo produto</h2>
+        <h2 id="novo-titulo" class="pnl-secao__titulo" data-form-titulo>Novo produto</h2>
+        <!-- Editando um produto que já está no site (Produtos → Editar) -->
+        <div class="pnl-editando" data-editando hidden>
+          <p class="pnl-editando__texto">Você está editando <strong data-editando-nome></strong> <span class="pnl-editando__ref" data-editando-ref></span></p>
+          <button class="botao botao--contorno botao--pequeno" type="button" data-cancelar-edicao>Cancelar edição</button>
+        </div>
         <form class="pnl-form" data-form-produto novalidate>
           <fieldset class="pnl-grupo">
             <legend class="pnl-rotulo">Fotos <span class="pnl-rotulo__extra">(até 8)</span></legend>
@@ -242,16 +247,17 @@
             <svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>
             Publicar no site
           </button>
-          <p class="pnl-dica pnl-dica--centro">O produto entra no site em poucos minutos. Dá para desfazer no Histórico.</p>
+          <p class="pnl-dica pnl-dica--centro" data-form-dica>O produto entra no site em poucos minutos. Dá para desfazer no Histórico.</p>
         </form>
       </section>
 
-      <!-- Promoções -->
-      <section class="pnl-secao" data-aba="promocoes" hidden aria-labelledby="promocoes-titulo">
-        <h2 id="promocoes-titulo" class="pnl-secao__titulo">Promoções</h2>
+      <!-- Produtos: editar, promoção e excluir -->
+      <section class="pnl-secao" data-aba="produtos" hidden aria-labelledby="produtos-titulo">
+        <h2 id="produtos-titulo" class="pnl-secao__titulo">Seus produtos</h2>
+        <p class="pnl-dica">Edite fotos, preço e descrição, ponha em promoção ou exclua. Tudo dá para desfazer no Histórico.</p>
         <div class="pnl-campo pnl-busca">
-          <label class="pnl-rotulo" for="promocoes-busca">Buscar produto</label>
-          <input class="pnl-entrada" id="promocoes-busca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Nome ou código (ex.: BM-04)" data-busca-produtos>
+          <label class="pnl-rotulo" for="produtos-busca">Buscar produto</label>
+          <input class="pnl-entrada" id="produtos-busca" type="search" autocomplete="off" enterkeyhint="search" placeholder="Nome ou código (ex.: BM-04)" data-busca-produtos>
         </div>
         <p class="visualmente-oculto" role="status" data-busca-status></p>
         <ul role="list" class="pnl-produtos" data-produtos></ul>
@@ -261,7 +267,7 @@
       <!-- Histórico -->
       <section class="pnl-secao" data-aba="historico" hidden aria-labelledby="historico-titulo">
         <h2 id="historico-titulo" class="pnl-secao__titulo">Histórico</h2>
-        <p class="pnl-dica">As últimas mudanças feitas pelo painel. Desfazer tira a mudança do site.</p>
+        <p class="pnl-dica">As últimas mudanças feitas pelo painel. Desfazer volta o site a como era antes da mudança.</p>
         <ul role="list" class="pnl-historico" data-historico></ul>
         <p class="pnl-vazio" data-historico-vazio hidden>Nenhuma mudança feita pelo painel ainda.</p>
       </section>
