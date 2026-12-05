@@ -215,6 +215,21 @@
   .pnl-linha { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Editando um produto que já está no site */
+.pnl-editando {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-3);
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--cor-verde-400);
+  border-radius: var(--raio-md);
+  background: var(--cor-acao-fundo-suave);
+}
+.pnl-editando__texto { min-width: 0; font-size: var(--texto-sm); overflow-wrap: anywhere; }
+.pnl-editando__ref { color: var(--cor-texto-suave); white-space: nowrap; }
+
 /* Fotos: grade de miniaturas 3:4 */
 .pnl-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: var(--esp-3); }
 .pnl-fotos:empty { display: none; }
@@ -232,6 +247,18 @@
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-sm);
   background: var(--cor-cinza-100);
+}
+/* foto já no site sem prévia (ex.: arquivo grande demais para o painel mostrar) */
+.pnl-foto__sem {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  border: 1px dashed var(--cor-borda-campo);
+  border-radius: var(--raio-sm);
+  background: var(--cor-cinza-100);
+  color: var(--cor-texto-suave);
+  font-size: var(--texto-xs);
+  text-align: center;
 }
 .pnl-foto__selo {
   position: absolute;
@@ -315,7 +342,7 @@
   .pnl-cor__remover { grid-column: 3; }
 }
 
-/* ---------------- Promoções ---------------- */
+/* ---------------- Produtos (editar, promoção, excluir) ---------------- */
 .pnl-produtos, .pnl-historico { display: grid; gap: var(--esp-3); }
 .pnl-produto, .pnl-mudanca {
   display: grid;
@@ -340,6 +367,7 @@
 }
 .pnl-produto__acoes, .pnl-produto__botoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
 .pnl-produto__botoes { justify-content: flex-end; }
+.pnl-produto__acoes [data-excluir] { margin-left: auto; }
 .pnl-produto__form { display: grid; gap: var(--esp-3); padding-top: var(--esp-3); border-top: 1px dashed var(--cor-borda); }
 .pnl-atalhos { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
 .pnl-atalho {
@@ -364,8 +392,6 @@
 .pnl-mudanca .botao { justify-self: start; }
 @media (min-width: 30rem) {
   .pnl-mudanca { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .pnl-produto { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .pnl-produto__form { grid-column: 1 / -1; }
 }
 
 /* ---------------- Diálogos ---------------- */

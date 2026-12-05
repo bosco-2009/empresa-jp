@@ -148,7 +148,8 @@ delete from public.admins where user_id = (select id from auth.users where email
 
 O cliente entra em `https://bosco-2009.github.io/empresa-jp/painel/` (link "Acessar painel" no topo e no rodapé)
 com a conta Google e, pelo celular, **acrescenta produtos** (fotos recortadas em 3:4, várias por produto, uma por cor)
-e **põe ou tira promoções**. Não há editar nem remover produto pelo painel; cada mudança pode ser **desfeita** no histórico.
+e, na aba **Produtos**, **edita** (fotos, nome, preço, cores, tamanhos, descrição), **põe ou tira promoção** e **exclui**
+produtos que já estão no site. Cada mudança pode ser **desfeita** no histórico.
 
 Quem grava é a Edge Function `painel-site`: ela faz um commit no repositório do site (catálogo JSON + fotos em
 `pasta_fotos`), e o GitHub Actions do próprio site publica sozinho (2 a 5 minutos). O painel acompanha a publicação
@@ -231,6 +232,11 @@ Os e-mails **não** ficam no repositório (ele é público): cadastre pelo **SQL
 - **No máximo 30 mudanças por hora por site** (`painel_pode_mudar`); passou disso, o painel pede para esperar.
 - **Desfazer** só funciona se o produto não mudou depois; o produto novo desfeito
   sai do catálogo junto com as fotos e as miniaturas (`<pasta_fotos>/mini/*.webp`) geradas pela publicação.
+- **Editar** recebe as fotos que ficam pelo nome (só as que já são do produto) e só as novas em JPEG; as fotos novas
+  ganham nome novo (a publicação gera miniaturas novas). Fotos que saem são apagadas do repositório, mas o histórico
+  guarda o `sha` de cada uma: desfazer a edição ou a exclusão devolve os mesmos arquivos.
+- **Excluir** não deixa o site sem produtos; as refs excluídas ficam em `refs_excluidas` no catálogo para nunca
+  serem reaproveitadas (links antigos não apontam para outro produto).
 
 ## Modelo de segurança dos pedidos
 

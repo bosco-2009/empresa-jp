@@ -3,8 +3,10 @@
  *
  * Login: conta Google (Supabase Auth, OAuth com PKCE). A sessão fica separada da do /admin/ (storageKey própria).
  * Tudo passa pela Edge Function painel-site, que confere o e-mail em sites_acessos e grava no repositório do site:
- *   inicio, catalogo, adicionar (produto novo com fotos), promocao (pôr, mudar ou encerrar), desfazer, publicacao.
- * Abas: #novo, #promocoes e #historico. Fotos: ajustadas em 3:4 pelo painel-recorte.js antes de enviar.
+ *   inicio, catalogo, adicionar (produto novo com fotos), produto (um produto com as fotos, para editar), editar,
+ *   excluir, promocao (pôr, mudar ou encerrar), desfazer, publicacao.
+ * Abas: #novo (produto novo, ou o produto em edição), #produtos (editar, promoção, excluir; #promocoes = endereço antigo)
+ * e #historico. Fotos: ajustadas em 3:4 pelo painel-recorte.js antes de enviar; as que já estão no site vão por nome.
  * Todo texto vindo da função ou do catálogo é inserido com textContent.
  */
 (function () {
@@ -16,7 +18,8 @@
   var MAX_CORES = 12;
   var MAX_TAMANHOS = 12;
   var TAMANHOS = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'MG', 'Único', '36', '38', '40', '42', '44', '46'];
-  var ABAS = ['novo', 'promocoes', 'historico'];
+  var ABAS = ['novo', 'produtos', 'historico'];
+  var ABAS_ANTIGAS = { promocoes: 'produtos' };
   var PUBLICACAO = { primeira: 8000, intervalo: 15000, limite: 10 * 60000 };
 
   // Códigos de erro da função painel-site -> frase para o cliente
@@ -45,6 +48,9 @@
     ja_desfeita: 'Esta mudança já foi desfeita.',
     ja_removido: 'Este produto já tinha saído do site.',
     mudou_depois: 'Este produto mudou depois. Desfaça antes a mudança mais recente dele.',
+    ultimo_produto: 'O site precisa ter ao menos um produto. Adicione outro antes de excluir este.',
+    sem_mudanca_produto: 'Nada mudou neste produto.',
+    ja_no_site: 'Este produto já está de volta no site.',
     pedido_grande: 'As fotos ficaram grandes demais. Envie menos fotos.',
     configuracao: 'O painel ainda não está configurado. Avise a Portfólio BR.',
     sem_conexao: 'Sem conexão. Confira a internet e tente de novo.',
@@ -118,7 +124,8 @@
     cores: [],     // { id, nome, fotoId }
     enviando: false,
     pedidoCatalogo: 0,
-    publicacao: null
+    publicacao: null,
+    editando: null // { ref, nome, assinatura }: produto do site aberto no formulário
   };
   var proximoId = 1;
 
@@ -405,6 +412,7 @@
   // ------------------------------------------------------------------ abas
   function abaDaUrl() {
     var h = window.location.hash.replace('#', '');
+    h = ABAS_ANTIGAS[h] || h;
     return ABAS.indexOf(h) >= 0 ? h : 'novo';
   }
 
@@ -530,14 +538,16 @@
     lista.textContent = '';
     estado.fotos.forEach(function (f, i) {
       var li = el('li', 'pnl-foto');
-      var img = el('img', 'pnl-foto__img', null, { src: f.dataUrl, alt: rotuloFoto(i), width: '150', height: '200' });
-      li.appendChild(img);
+      if (f.dataUrl) li.appendChild(el('img', 'pnl-foto__img', null, { src: f.dataUrl, alt: rotuloFoto(i), width: '150', height: '200' }));
+      else li.appendChild(el('span', 'pnl-foto__sem', rotuloFoto(i) + ' (já no site)'));
       if (i === 0) li.appendChild(el('span', 'pnl-foto__selo', 'Vitrine'));
       var acoes = el('div', 'pnl-foto__acoes');
-      var ajustar = el('button', 'pnl-foto__botao', null, { type: 'button', 'data-foto-ajustar': f.id });
-      ajustar.appendChild(icone('i-foto'));
-      ajustar.appendChild(oculto('Ajustar ' + rotuloFoto(i).toLowerCase()));
-      acoes.appendChild(ajustar);
+      if (f.arquivo) { // foto nova: dá para ajustar o enquadramento de novo
+        var ajustar = el('button', 'pnl-foto__botao', null, { type: 'button', 'data-foto-ajustar': f.id });
+        ajustar.appendChild(icone('i-foto'));
+        ajustar.appendChild(oculto('Ajustar ' + rotuloFoto(i).toLowerCase()));
+        acoes.appendChild(ajustar);
+      }
       if (i > 0) {
         var antes = el('button', 'pnl-foto__botao', null, { type: 'button', 'data-foto-antes': f.id });
         antes.appendChild(icone('i-esquerda'));
@@ -688,6 +698,7 @@
       var cor = { nome: textoLimpo(c.nome) };
       var i = c.fotoId ? indiceDaFoto(c.fotoId) : -1;
       if (i >= 0) cor.foto = i;
+      if (c.era) cor.era = c.era;
       return cor;
     });
 
@@ -718,7 +729,13 @@
     geral.textContent = '';
   }
 
+  // Retrato do formulário: na edição, compara com o produto como foi aberto
+  function assinatura() {
+    return JSON.stringify([lerFormulario().produto, estado.fotos.map(function (f) { return f.existente || 'nova-' + f.id; })]);
+  }
+
   function formularioAlterado() {
+    if (estado.editando) return assinatura() !== estado.editando.assinatura;
     var form = $('[data-form-produto]');
     return estado.fotos.length > 0 || estado.cores.length > 0 ||
       ['nome', 'preco', 'promocao', 'descricao'].some(function (n) { return form.elements[n].value.trim() !== ''; });
@@ -729,10 +746,106 @@
     form.reset();
     estado.fotos = [];
     estado.cores = [];
+    estado.editando = null;
+    modoEdicao();
     montarFotos();
     montarCores();
     limparErrosDoFormulario();
     atualizarContador();
+  }
+
+  // Textos do formulário: produto novo ou edição de um produto do site
+  function modoEdicao() {
+    var p = estado.editando;
+    $('[data-editando]').hidden = !p;
+    if (p) {
+      $('[data-editando-nome]').textContent = p.nome;
+      $('[data-editando-ref]').textContent = '(' + p.ref + ')';
+    }
+    $('[data-form-titulo]').textContent = p ? 'Editar produto' : 'Novo produto';
+    $('[data-aba-link="novo"]').textContent = p ? 'Editar produto' : 'Novo produto';
+    var botao = $('[data-publicar-produto]');
+    if (!estado.enviando) botao.lastChild.textContent = p ? ' Salvar alterações' : ' Publicar no site';
+    $('[data-form-dica]').textContent = p
+      ? 'As mudanças entram no site em poucos minutos. Dá para desfazer no Histórico.'
+      : 'O produto entra no site em poucos minutos. Dá para desfazer no Histórico.';
+  }
+
+  // Volta para a lista de produtos (depois de salvar ou cancelar a edição)
+  function irParaProdutos(ref) {
+    window.history.replaceState(null, '', '#produtos');
+    mostrarAba('produtos', !ref);
+    var b = ref && $('[data-produto="' + ref + '"] [data-editar]');
+    if (b) b.focus();
+  }
+
+  // Produtos → Editar: busca o produto completo (com as fotos) e abre no formulário
+  function abrirEdicao(ref, botao) {
+    var produto = produtoPorRef(ref);
+    if (!produto || botao.disabled || estado.enviando) return;
+    var seguir = formularioAlterado()
+      ? confirmar('Descartar o que você está preenchendo?', 'O que ainda não foi salvo no formulário será perdido.', 'Descartar e editar')
+      : Promise.resolve(true);
+    seguir.then(function (sim) {
+      if (!sim) { botao.focus(); return; }
+      botao.disabled = true;
+      botao.setAttribute('data-carregando', '');
+      var site = estado.site;
+      chamar('produto', { ref: ref }).then(function (r) {
+        if (site !== estado.site) return;
+        preencherEdicao(r.produto);
+      }, function (e) {
+        if (tratarErroDeSessao(e)) return;
+        mostrarPublicacao(mensagem(e), null);
+        if (e.codigo === 'produto_nao_encontrado') carregarCatalogo(true);
+      }).then(function () {
+        botao.disabled = false;
+        botao.removeAttribute('data-carregando');
+      });
+    });
+  }
+
+  function preencherEdicao(p) {
+    limparFormulario();
+    var form = $('[data-form-produto]');
+    estado.fotos = (p.fotos || []).map(function (f) { return { id: proximoId++, existente: f.arquivo, dataUrl: f.src || '' }; });
+    estado.cores = (p.cores || []).map(function (c) {
+      var foto = typeof c.foto === 'number' && estado.fotos[c.foto] ? estado.fotos[c.foto].id : null;
+      return { id: proximoId++, nome: c.nome, era: c.nome, fotoId: foto };
+    });
+    form.elements.nome.value = p.nome || '';
+    form.elements.cat.value = p.cat || '';
+    form.elements.preco.value = typeof p.preco === 'number' ? precoNoCampo(p.preco) : '';
+    form.elements.promocao.value = typeof p.promocao === 'number' ? precoNoCampo(p.promocao) : '';
+    form.elements.descricao.value = p.descricao || '';
+    var outros = [];
+    (p.tamanhos || []).forEach(function (t) {
+      var chip = $$('[data-tamanho]').filter(function (x) { return x.value === t; })[0];
+      if (chip) chip.checked = true;
+      else outros.push(t);
+    });
+    $('[data-outros-tamanhos]').value = outros.join(', ');
+    montarFotos();
+    montarCores();
+    atualizarContador();
+    estado.editando = { ref: p.ref, nome: p.nome, assinatura: '' };
+    estado.editando.assinatura = assinatura();
+    modoEdicao();
+    window.history.replaceState(null, '', '#novo');
+    mostrarAba('novo', true);
+  }
+
+  function cancelarEdicao() {
+    var ref = estado.editando && estado.editando.ref;
+    if (!ref || estado.enviando) return;
+    var seguir = formularioAlterado()
+      ? confirmar('Descartar as mudanças?', 'O que você mudou neste produto não será salvo.', 'Descartar')
+      : Promise.resolve(true);
+    seguir.then(function (sim) {
+      if (!sim) { $('[data-cancelar-edicao]').focus(); return; }
+      limparFormulario();
+      irParaProdutos(ref);
+    });
   }
 
   function atualizarContador() {
@@ -754,19 +867,35 @@
       if (alvo) alvo.focus();
       return;
     }
+    var editando = estado.editando;
+    if (editando && !formularioAlterado()) {
+      var nada = $('[data-erro-produto]');
+      nada.textContent = MENSAGENS.sem_mudanca_produto;
+      nada.hidden = false;
+      return;
+    }
     var botao = $('[data-publicar-produto]');
     var textoBotao = botao.lastChild.textContent;
     estado.enviando = true;
     botao.disabled = true;
     botao.setAttribute('data-carregando', '');
-    botao.lastChild.textContent = ' Publicando…';
+    botao.lastChild.textContent = editando ? ' Salvando…' : ' Publicando…';
     montarFotos();
     var site = estado.site;
-    chamar('adicionar', { produto: lido.produto, fotos: estado.fotos.map(function (f) { return f.base64; }) }).then(function (r) {
+    var pedido = editando
+      ? chamar('editar', {
+        ref: editando.ref, produto: lido.produto,
+        fotos: estado.fotos.map(function (f) { return f.existente ? { manter: f.existente } : f.base64; })
+      })
+      : chamar('adicionar', { produto: lido.produto, fotos: estado.fotos.map(function (f) { return f.base64; }) });
+    pedido.then(function (r) {
       if (site !== estado.site) return;
+      estado.enviando = false;
       limparFormulario();
-      acompanharPublicacao(r.commit, r.resumo || ('novo produto ' + r.ref), r.url);
+      if (editando) irParaProdutos(editando.ref);
+      acompanharPublicacao(r.commit, r.resumo || (editando ? 'produto ' + r.ref + ' editado' : 'novo produto ' + r.ref), r.url);
       carregarCatalogo(true);
+      textoBotao = botao.lastChild.textContent;
     }, function (e) {
       if (tratarErroDeSessao(e)) return;
       var campo = CAMPO_DO_ERRO[e.codigo];
@@ -785,6 +914,32 @@
       botao.removeAttribute('data-carregando');
       botao.lastChild.textContent = textoBotao;
       montarFotos();
+    });
+  }
+
+  // Produtos → Excluir: sai do site com as fotos (o Histórico devolve)
+  function excluir(ref, botao) {
+    var produto = produtoPorRef(ref);
+    if (!produto || botao.disabled) return;
+    confirmar('Excluir este produto?', produto.nome + ' (' + ref + ') sai do site, com as fotos. Se mudar de ideia, é só desfazer no Histórico.', 'Excluir produto').then(function (sim) {
+      if (!sim) { botao.focus(); return; }
+      botao.disabled = true;
+      botao.setAttribute('data-carregando', '');
+      var site = estado.site;
+      chamar('excluir', { ref: ref }).then(function (r) {
+        if (site !== estado.site) return;
+        estado.catalogo.produtos = estado.catalogo.produtos.filter(function (p) { return p.ref !== ref; });
+        montarProdutos();
+        if (estado.editando && estado.editando.ref === ref) limparFormulario();
+        acompanharPublicacao(r.commit, r.resumo || ('produto ' + ref + ' excluído'), site.url);
+        carregarCatalogo(true);
+      }, function (e) {
+        if (tratarErroDeSessao(e)) return;
+        botao.disabled = false;
+        botao.removeAttribute('data-carregando');
+        mostrarPublicacao(mensagem(e), null);
+        if (e.codigo === 'produto_nao_encontrado') carregarCatalogo(true);
+      });
     });
   }
 
@@ -822,6 +977,9 @@
 
     var idForm = 'promocao-' + p.ref;
     var acoes = el('div', 'pnl-produto__acoes');
+    var editar = el('button', 'botao botao--contorno botao--pequeno', 'Editar', { type: 'button', 'data-editar': p.ref });
+    editar.appendChild(oculto(' ' + p.nome));
+    acoes.appendChild(editar);
     var emPromocao = p.promocao !== null && p.promocao !== undefined;
     var abrir = el('button', 'botao botao--contorno botao--pequeno', emPromocao ? 'Mudar promoção' : 'Pôr em promoção',
       { type: 'button', 'aria-expanded': 'false', 'aria-controls': idForm, 'data-promocao-abrir': p.ref });
@@ -832,6 +990,9 @@
       encerrar.appendChild(oculto(' a promoção de ' + p.nome));
       acoes.appendChild(encerrar);
     }
+    var apagar = el('button', 'botao botao--contorno botao--pequeno pnl-botao-perigo', 'Excluir', { type: 'button', 'data-excluir': p.ref });
+    apagar.appendChild(oculto(' ' + p.nome));
+    acoes.appendChild(apagar);
     li.appendChild(acoes);
 
     var form = el('form', 'pnl-produto__form', null, { id: idForm, novalidate: '', 'data-promocao-form': p.ref });
@@ -991,7 +1152,11 @@
   function desfazer(id, botao) {
     var h = (estado.catalogo.historico || []).filter(function (x) { return x.id === id; })[0];
     if (!h) return;
-    var efeito = h.tipo === 'produto_novo' ? 'O produto e as fotos dele saem do site.' : 'O preço volta a ser o de antes.';
+    var efeito = {
+      produto_novo: 'O produto e as fotos dele saem do site.',
+      produto_editado: 'O produto volta a ser como era antes da edição.',
+      produto_excluido: 'O produto volta para o site, com as fotos.'
+    }[h.tipo] || 'O preço volta a ser o de antes.';
     confirmar('Desfazer esta mudança?', h.resumo + '. ' + efeito, 'Desfazer').then(function (sim) {
       if (!sim) { botao.focus(); return; }
       botao.disabled = true;
@@ -1042,7 +1207,8 @@
     });
 
     window.addEventListener('hashchange', function () {
-      if (ABAS.indexOf(window.location.hash.replace('#', '')) >= 0) mostrarAba(abaDaUrl(), true);
+      var h = window.location.hash.replace('#', '');
+      if (ABAS.indexOf(h) >= 0 || ABAS_ANTIGAS[h]) mostrarAba(abaDaUrl(), true);
     });
 
     // formulário do produto
@@ -1083,7 +1249,7 @@
           var f = estado.fotos.splice(i, 1)[0];
           estado.fotos.splice(i - 1, 0, f);
           montarFotos();
-          var alvo = $('[data-foto-antes="' + id + '"]') || $('[data-foto-ajustar="' + id + '"]');
+          var alvo = $('[data-foto-antes="' + id + '"]') || $('[data-foto-ajustar="' + id + '"]') || $('[data-foto-remover="' + id + '"]');
           if (alvo) alvo.focus();
         }
         return;
@@ -1115,13 +1281,19 @@
       (proximo || $('[data-adicionar-cor]')).focus();
     });
 
-    // promoções
+    $('[data-cancelar-edicao]').addEventListener('click', cancelarEdicao);
+
+    // produtos: editar, promoção e excluir
     $('[data-busca-produtos]').addEventListener('input', function () { filtrarProdutos(true); });
     var produtos = $('[data-produtos]');
     produtos.addEventListener('click', function (ev) {
       var b = ev.target.closest('button');
       if (!b) return;
-      if (b.hasAttribute('data-promocao-abrir')) {
+      if (b.hasAttribute('data-editar')) {
+        abrirEdicao(b.getAttribute('data-editar'), b);
+      } else if (b.hasAttribute('data-excluir')) {
+        excluir(b.getAttribute('data-excluir'), b);
+      } else if (b.hasAttribute('data-promocao-abrir')) {
         abrirFormPromocao(b.getAttribute('data-promocao-abrir'), b.getAttribute('aria-expanded') !== 'true');
       } else if (b.hasAttribute('data-promocao-cancelar')) {
         abrirFormPromocao(b.getAttribute('data-promocao-cancelar'), false);

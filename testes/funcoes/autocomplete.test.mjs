@@ -53,7 +53,7 @@ const ESPERADO = {
     'produto-descricao': { autocomplete: null },
     'produto-outros-tamanhos': { type: 'text', autocomplete: null },
     // Busca de produtos filtra ao digitar: a lista de sugestões do navegador cobriria os resultados.
-    'promocoes-busca': { type: 'search', autocomplete: 'off', enterkeyhint: 'search' },
+    'produtos-busca': { type: 'search', autocomplete: 'off', enterkeyhint: 'search' },
     'recorte-zoom': { type: 'range' },
   },
 };
@@ -75,7 +75,7 @@ const ESPERADO_JS = {
 };
 
 // Únicos campos onde autocomplete="off" é justificado.
-const AUTOCOMPLETE_OFF_PERMITIDO = new Set(['index.html#faq-busca', 'admin/index.html#busca-global', 'painel/index.html#promocoes-busca']);
+const AUTOCOMPLETE_OFF_PERMITIDO = new Set(['index.html#faq-busca', 'admin/index.html#busca-global', 'painel/index.html#produtos-busca']);
 
 function paginas(dir = raiz) {
   const fora = new Set(['.git', 'testes', 'supabase', 'node_modules']);

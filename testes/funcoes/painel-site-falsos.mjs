@@ -67,7 +67,7 @@ export function githubFalso(catalogo = CATALOGO, extras = {}) {
       return [200, { content: blobs.get(sha).replace(/(.{60})/g, '$1\n'), encoding: 'base64' }];
     }
     if (metodo === 'GET' && (m = /^\/git\/trees\/(\w+)\?recursive=1$/.exec(r))) {
-      return [200, { tree: [...arvores.get(m[1]).keys()].map((path) => ({ path, type: 'blob' })) }];
+      return [200, { tree: [...arvores.get(m[1])].map(([path, sha]) => ({ path, type: 'blob', sha })) }];
     }
     if (metodo === 'GET' && r.startsWith('/actions/runs?')) return [estado.runs.status, estado.runs.corpo];
     estado.escritas++;
@@ -103,5 +103,15 @@ export function githubFalso(catalogo = CATALOGO, extras = {}) {
     }
     return [404, { message: 'rota falsa inexistente: ' + metodo + ' ' + r }];
   }
-  return { estado, ler, commits, empurrarOutro, responder, catalogo: () => JSON.parse(ler('dados/produtos.json')) };
+  // outro commit põe um arquivo no repositório (ex.: a foto de um produto que já estava no site), conteúdo em base64
+  const colocar = (caminho, base64) => {
+    const arquivos = new Map(arquivosDe(estado.ref));
+    arquivos.set(caminho, blob(base64));
+    const t = novoSha();
+    arvores.set(t, arquivos);
+    const c = novoSha();
+    commits.set(c, { tree: t, parents: [estado.ref], message: 'arquivo' });
+    estado.ref = c;
+  };
+  return { estado, ler, commits, empurrarOutro, colocar, responder, catalogo: () => JSON.parse(ler('dados/produtos.json')) };
 }
